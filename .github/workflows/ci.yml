@@ -12,10 +12,27 @@ jobs:
   quality:
     name: lint e testes
     runs-on: ubuntu-latest
+    # Banco descartável para os testes marcados `db` (busca híbrida, filtros e isolamento). Sem Ollama:
+    # nenhum teste chama o LLM. As credenciais valem só para este container efêmero, não são segredo.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: rag_ci
+          POSTGRES_PASSWORD: rag_ci
+          POSTGRES_DB: rag_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rag_ci -d rag_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       POETRY_VERSION: "2.3.4"
       POETRY_VIRTUALENVS_IN_PROJECT: "true"
       POETRY_NO_INTERACTION: "1"
+      TEST_DATABASE_URL: "postgresql+psycopg://rag_ci:rag_ci@localhost:5432/rag_test"
 
     steps:
       - name: Checkout

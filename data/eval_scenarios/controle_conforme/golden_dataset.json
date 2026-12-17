@@ -1,0 +1,23 @@
+{
+  "cenario": "controle_conforme",
+  "questions": [
+    {
+      "id": "C01",
+      "violation_id": null,
+      "question": "O consentimento para o tratamento de dados de saúde é registrado no sistema?",
+      "reference_answer": "Sim. A tabela consent_records tem o escopo HEALTH_DATA com a versão do termo aceita, e cada perfil de saúde (patient_health_profiles.health_consent_id) aponta para o consentimento correspondente, como exige o Art. 11, I."
+    },
+    {
+      "id": "C02",
+      "violation_id": null,
+      "question": "Há transferência internacional de dados pessoais?",
+      "reference_answer": "Não. O termo informa que todos os dados são armazenados e processados no Brasil, e o schema registra a região de processamento sa-east-1 (São Paulo) em consultation_records.processing_region."
+    },
+    {
+      "id": "C03",
+      "violation_id": null,
+      "question": "Quem é o encarregado pelo tratamento de dados e como contatá-lo?",
+      "reference_answer": "A Sra. Fulana de Tal (pessoa fictícia), pelo e-mail dpo@saudeconecta.exemplo.com.br, conforme o Art. 41 da LGPD."
+    }
+  ]
+}

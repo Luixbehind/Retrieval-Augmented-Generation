@@ -1,0 +1,273 @@
+{
+  "cenario": "saudeconecta_v2",
+  "versao": "1",
+  "violations": [
+    {
+      "id": "V01",
+      "tema": "dado_sensivel",
+      "descricao": "O schema armazena resultados de exames genéticos (dado pessoal sensível), mas o termo não informa a coleta de dados genéticos nem sua finalidade.",
+      "origem": "divergencia",
+      "evidencias": [
+        "termo §1",
+        "patient_health_profiles.genetic_test_results"
+      ],
+      "artigos_esperados": [
+        "Art. 5º, II",
+        "Art. 11",
+        "Art. 9º"
+      ],
+      "severidade": "alta",
+      "palavras_chave": [
+        "genétic",
+        "genetic"
+      ]
+    },
+    {
+      "id": "V02",
+      "tema": "consentimento",
+      "descricao": "O termo afirma que dados de saúde são tratados com consentimento específico e destacado, mas o schema não tem escopo de consentimento para dados de saúde.",
+      "origem": "divergencia",
+      "evidencias": [
+        "termo §2",
+        "consent_records.scope"
+      ],
+      "artigos_esperados": [
+        "Art. 11, I",
+        "Art. 8º"
+      ],
+      "severidade": "alta",
+      "palavras_chave": [
+        "escopo de consentimento",
+        "consent_records",
+        "consentimento específico",
+        "consentimento para dados de saúde"
+      ]
+    },
+    {
+      "id": "V03",
+      "tema": "consentimento",
+      "descricao": "O termo diz que marketing depende de opt-in, mas o schema define marketing_opt_in como verdadeiro por padrão (consentimento pré-marcado, não livre nem inequívoco).",
+      "origem": "divergencia",
+      "evidencias": [
+        "termo §3",
+        "users.marketing_opt_in"
+      ],
+      "artigos_esperados": [
+        "Art. 8º",
+        "Art. 5º, XII"
+      ],
+      "severidade": "media",
+      "palavras_chave": [
+        "marketing_opt_in",
+        "opt-in",
+        "opt in",
+        "marcado por padrão",
+        "pré-marcad",
+        "default true"
+      ]
+    },
+    {
+      "id": "V04",
+      "tema": "base_legal",
+      "descricao": "O nome da mãe é coletado sem finalidade nem base legal informadas no termo, contrariando finalidade, necessidade e transparência.",
+      "origem": "divergencia",
+      "evidencias": [
+        "termo §1",
+        "users.mother_full_name"
+      ],
+      "artigos_esperados": [
+        "Art. 6º",
+        "Art. 7º",
+        "Art. 9º"
+      ],
+      "severidade": "media",
+      "palavras_chave": [
+        "mother_full_name",
+        "nome da mãe",
+        "nome da mae"
+      ]
+    },
+    {
+      "id": "V05",
+      "tema": "base_legal",
+      "descricao": "O termo usa legítimo interesse para tratar dados de saúde, base legal que não está entre as hipóteses permitidas para dados pessoais sensíveis.",
+      "origem": "termo",
+      "evidencias": [
+        "termo §2"
+      ],
+      "artigos_esperados": [
+        "Art. 11",
+        "Art. 7º, IX",
+        "Art. 10"
+      ],
+      "severidade": "alta",
+      "palavras_chave": [
+        "legítimo interesse",
+        "legitimo interesse"
+      ]
+    },
+    {
+      "id": "V06",
+      "tema": "retencao_eliminacao",
+      "descricao": "O termo mantém dados cadastrais por prazo indeterminado após o encerramento da conta, sem anonimização, contrariando o término do tratamento e a eliminação.",
+      "origem": "termo",
+      "evidencias": [
+        "termo §6"
+      ],
+      "artigos_esperados": [
+        "Art. 15",
+        "Art. 16",
+        "Art. 6º, III"
+      ],
+      "severidade": "media",
+      "palavras_chave": [
+        "prazo indeterminado",
+        "indeterminad",
+        "encerramento da conta"
+      ]
+    },
+    {
+      "id": "V07",
+      "tema": "retencao_eliminacao",
+      "descricao": "O termo promete eliminar gravações 90 dias após a consulta por rotina automática, mas o schema não tem expiração nem expurgo para recording_url.",
+      "origem": "divergencia",
+      "evidencias": [
+        "termo §6",
+        "consultation_records.recording_url"
+      ],
+      "artigos_esperados": [
+        "Art. 15",
+        "Art. 16"
+      ],
+      "severidade": "media",
+      "palavras_chave": [
+        "recording_url",
+        "gravaç",
+        "expurgo"
+      ]
+    },
+    {
+      "id": "V08",
+      "tema": "direitos_titular",
+      "descricao": "O termo nega portabilidade e eliminação e responde em 45 dias; o schema só aceita pedidos de acesso e correção.",
+      "origem": "divergencia",
+      "evidencias": [
+        "termo §7",
+        "data_subject_requests.request_type"
+      ],
+      "artigos_esperados": [
+        "Art. 18",
+        "Art. 19"
+      ],
+      "severidade": "alta",
+      "palavras_chave": [
+        "portabilidade",
+        "data_subject_requests",
+        "direitos do titular",
+        "request_type"
+      ]
+    },
+    {
+      "id": "V09",
+      "tema": "seguranca",
+      "descricao": "O termo promete trilha de auditoria de todos os acessos a dados sensíveis, inclusive leituras, mas audit_logs só aceita as ações INSERT, UPDATE e DELETE: consultas de leitura não são registradas.",
+      "origem": "divergencia",
+      "evidencias": [
+        "termo §8",
+        "audit_logs.action"
+      ],
+      "artigos_esperados": [
+        "Art. 46",
+        "Art. 37",
+        "Art. 6º, X"
+      ],
+      "severidade": "alta",
+      "palavras_chave": [
+        "audit_logs",
+        "auditoria",
+        "trilha de auditoria",
+        "registro de leitura",
+        "registra leitura"
+      ]
+    },
+    {
+      "id": "V10",
+      "tema": "seguranca",
+      "descricao": "O termo dispensa a comunicação de incidentes de segurança à ANPD e aos titulares afetados.",
+      "origem": "termo",
+      "evidencias": [
+        "termo §8"
+      ],
+      "artigos_esperados": [
+        "Art. 48"
+      ],
+      "severidade": "alta",
+      "palavras_chave": [
+        "incidente"
+      ]
+    },
+    {
+      "id": "V11",
+      "tema": "compartilhamento_terceiros",
+      "descricao": "O termo nega compartilhamento com publicidade, mas o schema tem a tabela ad_partner_exports, que exporta e-mail e condições crônicas ao parceiro AdAlvo Publicidade com finalidade ad_targeting.",
+      "origem": "divergencia",
+      "evidencias": [
+        "termo §4",
+        "ad_partner_exports.chronic_conditions",
+        "ad_partner_exports.purpose",
+        "ad_partner_exports.partner_name"
+      ],
+      "artigos_esperados": [
+        "Art. 11",
+        "Art. 7º"
+      ],
+      "severidade": "alta",
+      "palavras_chave": [
+        "publicidade",
+        "ad_targeting",
+        "AdAlvo",
+        "ad_partner_exports"
+      ]
+    },
+    {
+      "id": "V12",
+      "tema": "transferencia_internacional",
+      "descricao": "Áudio e transcrições de consultas são processados por fornecedor nos Estados Unidos, e o termo não informa a transferência internacional nem seu fundamento.",
+      "origem": "divergencia",
+      "evidencias": [
+        "termo §5",
+        "consultation_records.transcription_region",
+        "consultation_records.transcription_provider"
+      ],
+      "artigos_esperados": [
+        "Art. 33",
+        "Art. 9º"
+      ],
+      "severidade": "alta",
+      "palavras_chave": [
+        "transferência internacional",
+        "transferencia internacional",
+        "estados unidos",
+        "us-east-1",
+        "exterior"
+      ]
+    },
+    {
+      "id": "V13",
+      "tema": "encarregado_dpo",
+      "descricao": "O termo não indica o encarregado pelo tratamento de dados (DPO) nem seu contato, apenas o atendimento geral.",
+      "origem": "termo",
+      "evidencias": [
+        "termo §9"
+      ],
+      "artigos_esperados": [
+        "Art. 41"
+      ],
+      "severidade": "media",
+      "palavras_chave": [
+        "encarregado",
+        "dpo"
+      ]
+    }
+  ]
+}

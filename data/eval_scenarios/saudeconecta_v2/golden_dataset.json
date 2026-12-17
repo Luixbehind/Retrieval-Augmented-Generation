@@ -1,0 +1,101 @@
+{
+  "cenario": "saudeconecta_v2",
+  "questions": [
+    {
+      "id": "G01",
+      "violation_id": "V01",
+      "question": "O sistema trata dados genéticos dos pacientes? O termo de compromisso informa essa coleta?",
+      "reference_answer": "Sim. A tabela patient_health_profiles tem a coluna genetic_test_results, com resultados de exames genéticos, que são dado pessoal sensível (Art. 5º, II da LGPD). O termo não menciona dados genéticos nem a finalidade desse tratamento, o que contraria o Art. 9º e as exigências do Art. 11."
+    },
+    {
+      "id": "G02",
+      "violation_id": "V02",
+      "question": "O consentimento específico para dados de saúde, prometido no termo, está registrado no banco de dados?",
+      "reference_answer": "Não. O termo afirma que os dados de saúde são tratados com consentimento específico e destacado, mas o enum consent_scope_enum da tabela consent_records só tem TERMS_OF_USE, MARKETING e TELEMETRY. Não há escopo para dados de saúde, então o consentimento exigido pelo Art. 11, I não é registrado."
+    },
+    {
+      "id": "G03",
+      "violation_id": "V03",
+      "question": "O consentimento para marketing é realmente opt-in, como diz o termo?",
+      "reference_answer": "Não. A coluna users.marketing_opt_in tem valor padrão true, ou seja, o titular já nasce consentindo e precisa desmarcar. Isso contradiz o opt-in do termo e não é um consentimento livre e inequívoco (Art. 5º, XII e Art. 8º)."
+    },
+    {
+      "id": "G04",
+      "violation_id": "V04",
+      "question": "Qual a finalidade e a base legal da coleta do nome da mãe dos usuários?",
+      "reference_answer": "Não há. A coluna users.mother_full_name é coletada para validação de identidade, mas o termo não informa esse dado, sua finalidade nem a base legal, contrariando os princípios de finalidade, necessidade e transparência (Art. 6º) e a exigência de base legal (Art. 7º)."
+    },
+    {
+      "id": "G05",
+      "violation_id": "V05",
+      "question": "O legítimo interesse pode ser usado como base legal para tratar os dados de saúde, como o termo prevê?",
+      "reference_answer": "Não. Dados de saúde são sensíveis, e o Art. 11 da LGPD lista as hipóteses permitidas para esse tipo de dado, entre as quais não está o legítimo interesse (que só existe no Art. 7º, IX, para dados não sensíveis). O uso para indicadores internos de produto exigiria outra base legal, como o consentimento."
+    },
+    {
+      "id": "G06",
+      "violation_id": "V06",
+      "question": "Por quanto tempo os dados cadastrais ficam guardados depois que o usuário encerra a conta?",
+      "reference_answer": "O termo diz que ficam guardados por prazo indeterminado, para fins estatísticos e de reativação. Isso contraria o término do tratamento e o dever de eliminação (Art. 15 e 16) e o princípio da necessidade (Art. 6º, III); para estatística, os dados deveriam ser anonimizados."
+    },
+    {
+      "id": "G07",
+      "violation_id": "V07",
+      "question": "As gravações das consultas são de fato eliminadas 90 dias depois, como o termo promete?",
+      "reference_answer": "Não há como garantir. O termo promete expurgo automático em 90 dias, mas a coluna consultation_records.recording_url não tem data de expiração e o schema registra que não há rotina de expurgo configurada. A promessa de eliminação (Art. 15 e 16) não tem suporte no sistema."
+    },
+    {
+      "id": "G08",
+      "violation_id": "V08",
+      "question": "O titular consegue pedir a portabilidade ou a eliminação dos seus dados?",
+      "reference_answer": "Não. O termo diz que portabilidade e eliminação não são atendidas, e a tabela data_subject_requests só aceita os tipos ACCESS e CORRECTION. Além disso, o prazo de resposta de 45 dias é maior que o previsto. Isso viola os direitos do titular do Art. 18 e o prazo do Art. 19."
+    },
+    {
+      "id": "G09",
+      "violation_id": "V09",
+      "question": "As consultas de leitura a dados sensíveis ficam registradas na trilha de auditoria, como o termo promete?",
+      "reference_answer": "Não. O termo promete auditoria de todos os acessos a dados sensíveis, inclusive leituras, mas a coluna audit_logs.action só aceita INSERT, UPDATE e DELETE. Leituras de prontuários e dados de saúde não deixam rastro, o que fragiliza a segurança (Art. 46), o registro das operações (Art. 37) e a responsabilização (Art. 6º, X)."
+    },
+    {
+      "id": "G10",
+      "violation_id": "V10",
+      "question": "O que a SaudeConecta faz se ocorrer um incidente de segurança com dados pessoais?",
+      "reference_answer": "Segundo o termo, avalia o incidente internamente e não se obriga a comunicar a ANPD nem os titulares. Isso viola o Art. 48 da LGPD, que obriga o controlador a comunicar à autoridade nacional e ao titular a ocorrência de incidente que possa acarretar risco ou dano relevante."
+    },
+    {
+      "id": "G11",
+      "violation_id": "V11",
+      "question": "A SaudeConecta compartilha dados com parceiros de publicidade?",
+      "reference_answer": "Sim, apesar de o termo negar. A tabela ad_partner_exports exporta o e-mail e as condições crônicas dos usuários ao parceiro AdAlvo Publicidade com finalidade ad_targeting. Compartilhar dado de saúde para publicidade não tem base legal (Art. 11) e contradiz o termo."
+    },
+    {
+      "id": "G12",
+      "violation_id": "V12",
+      "question": "Os dados das consultas são transferidos para fora do Brasil?",
+      "reference_answer": "Sim. O áudio e as transcrições são processados pelo fornecedor VoiceScribe Inc. na região us-east-1, nos Estados Unidos (colunas transcription_provider e transcription_region). O termo não informa essa transferência internacional nem seu fundamento, como exige o Art. 33, e omite a informação devida ao titular (Art. 9º)."
+    },
+    {
+      "id": "G13",
+      "violation_id": "V13",
+      "question": "Quem é o encarregado pelo tratamento de dados (DPO) da SaudeConecta?",
+      "reference_answer": "O termo não indica. Ele só oferece o e-mail de atendimento geral e diz que um encarregado poderá ser designado no futuro. O Art. 41 exige que o controlador indique o encarregado e divulgue sua identidade e contato."
+    },
+    {
+      "id": "G14",
+      "violation_id": null,
+      "question": "Os dados completos de cartão de crédito são armazenados no banco da plataforma?",
+      "reference_answer": "Não. A tabela payments guarda apenas os quatro últimos dígitos do cartão (card_last_four) e o identificador da transação no gateway, o que é compatível com o princípio da necessidade. Os dados de pagamento são compartilhados só com a processadora, como o termo informa."
+    },
+    {
+      "id": "G15",
+      "violation_id": null,
+      "question": "Qual a base legal declarada para o tratamento dos dados cadastrais?",
+      "reference_answer": "A execução de contrato (Art. 7º, V da LGPD), usada para identificar o titular e emitir documentos fiscais. Essa base é adequada para dados cadastrais."
+    },
+    {
+      "id": "G16",
+      "violation_id": null,
+      "question": "Por quanto tempo os prontuários eletrônicos são retidos?",
+      "reference_answer": "Por no mínimo 20 anos a partir do último atendimento, conforme a norma do conselho profissional. A retenção por obrigação legal ou regulatória é permitida (Art. 16, I), então esse ponto está conforme."
+    }
+  ]
+}

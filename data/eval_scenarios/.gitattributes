@@ -1,0 +1,3 @@
+# PDFs e .docx gerados são binários: sem conversão de fim de linha (o checkout no Windows usa CRLF).
+*.pdf binary
+*.docx binary
