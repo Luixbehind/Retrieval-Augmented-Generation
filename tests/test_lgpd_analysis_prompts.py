@@ -45,15 +45,17 @@ def test_lgpd_compliance_response_validates_structured_payload():
 
 
 def test_report_sections_are_ready_for_vector_index():
-    report = LgpdComplianceResponse.model_validate({
-        "overall_status": "PARTIAL",
-        "summary": "Resumo do sistema.",
-        "points_correct": ["Consentimento explícito."],
-        "points_outside_law": ["Falta finalidade específica."],
-        "applicable_articles": [{"article": "Art. 5º", "description": "Finalidade e consentimento."}],
-        "risks": ["Risco de vazamento."],
-        "recommendations": ["Registrar consentimento."],
-    })
+    report = LgpdComplianceResponse.model_validate(
+        {
+            "overall_status": "PARTIAL",
+            "summary": "Resumo do sistema.",
+            "points_correct": ["Consentimento explícito."],
+            "points_outside_law": ["Falta finalidade específica."],
+            "applicable_articles": [{"article": "Art. 5º", "description": "Finalidade e consentimento."}],
+            "risks": ["Risco de vazamento."],
+            "recommendations": ["Registrar consentimento."],
+        }
+    )
 
     sections = build_report_sections(report)
 
@@ -64,15 +66,17 @@ def test_report_sections_are_ready_for_vector_index():
 
 
 def test_readable_report_export_renders_user_friendly_sections():
-    report = LgpdComplianceResponse.model_validate({
-        "overall_status": "PARCIAL",
-        "summary": "O sistema precisa ajustar consentimento e retenção de dados.",
-        "points_correct": ["Há registro de finalidade específica."],
-        "points_outside_law": ["Falta consentimento explícito para compartilhamento."],
-        "applicable_articles": [{"article": "Art. 5º", "description": "Consentimento e finalidade."}],
-        "risks": ["Risco de vazamento de dados pessoais."],
-        "recommendations": ["Implementar consentimento claro e limite de retenção."],
-    })
+    report = LgpdComplianceResponse.model_validate(
+        {
+            "overall_status": "PARCIAL",
+            "summary": "O sistema precisa ajustar consentimento e retenção de dados.",
+            "points_correct": ["Há registro de finalidade específica."],
+            "points_outside_law": ["Falta consentimento explícito para compartilhamento."],
+            "applicable_articles": [{"article": "Art. 5º", "description": "Consentimento e finalidade."}],
+            "risks": ["Risco de vazamento de dados pessoais."],
+            "recommendations": ["Implementar consentimento claro e limite de retenção."],
+        }
+    )
 
     html = build_readable_report_html("Relatório de conformidade LGPD", build_report_sections(report))
 

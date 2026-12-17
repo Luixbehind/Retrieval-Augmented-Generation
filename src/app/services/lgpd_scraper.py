@@ -71,12 +71,7 @@ def try_mojibake_repair(text: str) -> str:
 
 def score_decoding_quality(text: str) -> int:
     # Penaliza padrões comuns de mojibake e caracteres de substituição.
-    return (
-        text.count("�") * 10
-        + text.count("Ã") * 4
-        + text.count("Â") * 3
-        + text.count("Ð") * 2
-    )
+    return text.count("�") * 10 + text.count("Ã") * 4 + text.count("Â") * 3 + text.count("Ð") * 2
 
 
 def detect_html_encoding(raw_bytes: bytes) -> str | None:
@@ -176,11 +171,7 @@ def save_pdf(content: str, output_path: Path) -> None:
         cleaned_block = block.strip()
         if not cleaned_block:
             continue
-        escaped = (
-            cleaned_block.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-        )
+        escaped = cleaned_block.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         escaped = escaped.replace("\n", "<br/>")
         flow.append(Paragraph(escaped, paragraph_style))
         flow.append(Spacer(1, 8))

@@ -1,5 +1,6 @@
 """Geração automática do golden dataset (pergunta + resposta de referência) usado na avaliação
 RAGAS, a partir do relatório de compliance LGPD já publicado da knowledge base."""
+
 from __future__ import annotations
 
 import logging
@@ -149,9 +150,7 @@ def regenerate_golden_dataset_on_publish(database_url: str, *, knowledge_base_id
         )
         mark_golden_dataset_failed(db, knowledge_base_id=knowledge_base_id, error_message=str(exc))
     except Exception as exc:  # noqa: BLE001 - background task must never break the publish flow
-        logger.exception(
-            "Golden dataset regeneration failed for knowledge_base_id=%s", knowledge_base_id
-        )
+        logger.exception("Golden dataset regeneration failed for knowledge_base_id=%s", knowledge_base_id)
         try:
             mark_golden_dataset_failed(db, knowledge_base_id=knowledge_base_id, error_message=str(exc))
         except Exception:

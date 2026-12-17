@@ -27,20 +27,24 @@ def create_golden_question(
     reference_answer: str,
 ) -> dict[str, object]:
     try:
-        created = db.execute(
-            text(
-                f"""
+        created = (
+            db.execute(
+                text(
+                    f"""
                 INSERT INTO golden_questions (knowledge_base_id, question, reference_answer)
                 VALUES (:knowledge_base_id, :question, :reference_answer)
                 RETURNING {GOLDEN_QUESTION_COLUMNS}
                 """
-            ),
-            {
-                "knowledge_base_id": knowledge_base_id,
-                "question": question,
-                "reference_answer": reference_answer,
-            },
-        ).mappings().one()
+                ),
+                {
+                    "knowledge_base_id": knowledge_base_id,
+                    "question": question,
+                    "reference_answer": reference_answer,
+                },
+            )
+            .mappings()
+            .one()
+        )
 
         db.commit()
         return dict(created)
@@ -50,17 +54,21 @@ def create_golden_question(
 
 
 def list_golden_questions(db: Session, *, knowledge_base_id: UUID) -> list[dict[str, object]]:
-    rows = db.execute(
-        text(
-            f"""
+    rows = (
+        db.execute(
+            text(
+                f"""
             SELECT {GOLDEN_QUESTION_COLUMNS}
             FROM golden_questions
             WHERE knowledge_base_id = :knowledge_base_id AND deleted_at IS NULL
             ORDER BY created_at DESC, id DESC
             """
-        ),
-        {"knowledge_base_id": knowledge_base_id},
-    ).mappings().all()
+            ),
+            {"knowledge_base_id": knowledge_base_id},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(row) for row in rows]
 
 
@@ -133,20 +141,24 @@ def create_evaluation_run(
     embedding_model: str,
 ) -> dict[str, object]:
     try:
-        created = db.execute(
-            text(
-                f"""
+        created = (
+            db.execute(
+                text(
+                    f"""
                 INSERT INTO evaluation_runs (knowledge_base_id, judge_model, embedding_model)
                 VALUES (:knowledge_base_id, :judge_model, :embedding_model)
                 RETURNING {EVALUATION_RUN_COLUMNS}
                 """
-            ),
-            {
-                "knowledge_base_id": knowledge_base_id,
-                "judge_model": judge_model,
-                "embedding_model": embedding_model,
-            },
-        ).mappings().one()
+                ),
+                {
+                    "knowledge_base_id": knowledge_base_id,
+                    "judge_model": judge_model,
+                    "embedding_model": embedding_model,
+                },
+            )
+            .mappings()
+            .one()
+        )
 
         db.commit()
         return dict(created)
@@ -224,46 +236,58 @@ def mark_evaluation_run_failed(db: Session, *, evaluation_run_id: UUID, error_me
 def get_evaluation_run_by_id(
     db: Session, *, knowledge_base_id: UUID, evaluation_run_id: UUID
 ) -> dict[str, object] | None:
-    row = db.execute(
-        text(
-            f"""
+    row = (
+        db.execute(
+            text(
+                f"""
             SELECT {EVALUATION_RUN_COLUMNS}
             FROM evaluation_runs
             WHERE id = :evaluation_run_id AND knowledge_base_id = :knowledge_base_id
             """
-        ),
-        {"evaluation_run_id": evaluation_run_id, "knowledge_base_id": knowledge_base_id},
-    ).mappings().first()
+            ),
+            {"evaluation_run_id": evaluation_run_id, "knowledge_base_id": knowledge_base_id},
+        )
+        .mappings()
+        .first()
+    )
     return None if row is None else dict(row)
 
 
 def list_evaluation_runs(db: Session, *, knowledge_base_id: UUID) -> list[dict[str, object]]:
-    rows = db.execute(
-        text(
-            f"""
+    rows = (
+        db.execute(
+            text(
+                f"""
             SELECT {EVALUATION_RUN_COLUMNS}
             FROM evaluation_runs
             WHERE knowledge_base_id = :knowledge_base_id
             ORDER BY created_at DESC, id DESC
             """
-        ),
-        {"knowledge_base_id": knowledge_base_id},
-    ).mappings().all()
+            ),
+            {"knowledge_base_id": knowledge_base_id},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(row) for row in rows]
 
 
 def list_evaluation_results(db: Session, *, evaluation_run_id: UUID) -> list[dict[str, object]]:
-    rows = db.execute(
-        text(
-            f"""
+    rows = (
+        db.execute(
+            text(
+                f"""
             SELECT {EVALUATION_RESULT_COLUMNS}
             FROM evaluation_results
             WHERE evaluation_run_id = :evaluation_run_id
             ORDER BY created_at ASC, id ASC
             """
-        ),
-        {"evaluation_run_id": evaluation_run_id},
-    ).mappings().all()
+            ),
+            {"evaluation_run_id": evaluation_run_id},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(row) for row in rows]
 
 

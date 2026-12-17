@@ -38,8 +38,16 @@ class KnowledgeBase(Base):
         JSON,
         server_default=func.cast(
             func.json_build_object(
-                "top_k", 5, "hybrid_weight_bm25", 0.7, "hybrid_weight_vector", 0.3, "similarity_threshold", 0.1,
-                "golden_dataset_size", 8,
+                "top_k",
+                5,
+                "hybrid_weight_bm25",
+                0.7,
+                "hybrid_weight_vector",
+                0.3,
+                "similarity_threshold",
+                0.1,
+                "golden_dataset_size",
+                8,
             ),
             JSON,
         ),
@@ -60,6 +68,4 @@ class KnowledgeBase(Base):
     updated_at: Mapped[object | None] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
     deleted_at: Mapped[object | None] = mapped_column(DateTime)
 
-    __table_args__ = (
-        Index("idx_knowledge_bases_type", "type"),
-    )
+    __table_args__ = (Index("idx_knowledge_bases_type", "type"),)

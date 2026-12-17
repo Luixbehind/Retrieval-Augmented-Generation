@@ -1,4 +1,5 @@
 """Avaliação do pipeline RAG de uma knowledge base: golden dataset + execuções RAGAS."""
+
 from __future__ import annotations
 
 from uuid import UUID
@@ -102,7 +103,9 @@ def list_golden_questions_endpoint(
     ),
     response_description="Perguntas do golden dataset geradas e já persistidas.",
     responses={
-        400: {"description": "Knowledge base has no published compliance report, or the LLM returned no usable questions"},
+        400: {
+            "description": "Knowledge base has no published compliance report, or the LLM returned no usable questions"
+        },
         404: {"description": "Knowledge base not found"},
     },
 )

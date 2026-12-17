@@ -27,6 +27,4 @@ class GoldenQuestion(Base):
     updated_at: Mapped[object | None] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
     deleted_at: Mapped[object | None] = mapped_column(DateTime)
 
-    __table_args__ = (
-        Index("idx_golden_questions_kb_id", "knowledge_base_id"),
-    )
+    __table_args__ = (Index("idx_golden_questions_kb_id", "knowledge_base_id"),)

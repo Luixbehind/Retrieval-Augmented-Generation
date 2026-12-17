@@ -52,13 +52,13 @@ def build_report_sections(report: LgpdComplianceResponse) -> list[tuple[str, str
         ),
         (
             "Pontos fora da lei",
-            "\n".join(report.points_outside_law) if report.points_outside_law else "Nenhum ponto fora da lei identificado.",
+            "\n".join(report.points_outside_law)
+            if report.points_outside_law
+            else "Nenhum ponto fora da lei identificado.",
         ),
         (
             "Artigos da LGPD aplicáveis",
-            "\n".join(
-                f"{item.article}: {item.description}" for item in report.applicable_articles
-            )
+            "\n".join(f"{item.article}: {item.description}" for item in report.applicable_articles)
             if report.applicable_articles
             else "Nenhum artigo aplicável identificado.",
         ),
@@ -91,9 +91,7 @@ def _finalize_completed_report(
         sections = build_report_sections(report)
         save_compliance_report_chunks(db, legal_document_id=legal_document_id, sections=sections)
 
-        chunk_rows = db.execute(
-            select(LegalChunk).where(LegalChunk.document_id == legal_document_id)
-        ).scalars().all()
+        chunk_rows = db.execute(select(LegalChunk).where(LegalChunk.document_id == legal_document_id)).scalars().all()
 
         for chunk_row in chunk_rows:
             chunk_text = (chunk_row.content or "").strip()
@@ -165,7 +163,11 @@ def build_readable_report_pdf(report_title: str, sections: list[tuple[str, str]]
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, title=report_title, author="RAG LGPD")
     styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name="SectionTitle", parent=styles["Heading2"], textColor=colors.HexColor("#0f172a"), spaceAfter=10))
+    styles.add(
+        ParagraphStyle(
+            name="SectionTitle", parent=styles["Heading2"], textColor=colors.HexColor("#0f172a"), spaceAfter=10
+        )
+    )
     styles.add(ParagraphStyle(name="SimpleBody", parent=styles["BodyText"], fontSize=10, leading=14, spaceAfter=6))
 
     story = [Paragraph(report_title, styles["Title"]), Spacer(1, 20)]
@@ -266,9 +268,7 @@ def run_lgpd_compliance_analysis(
         llm_text = str(response.get("response", "")).strip()
         payload = extract_json_object(llm_text)
         report = LgpdComplianceResponse.model_validate(payload)
-        _finalize_completed_report(
-            db, report, legal_document_id=legal_document_id, knowledge_base_id=knowledge_base_id
-        )
+        _finalize_completed_report(db, report, legal_document_id=legal_document_id, knowledge_base_id=knowledge_base_id)
     except Exception as exc:  # noqa: BLE001 - background task must capture any processing failure
         try:
             mark_report_failed(db, legal_document_id=legal_document_id, error_message=str(exc))

@@ -35,6 +35,4 @@ class EvaluationResult(Base):
     context_recall: Mapped[float | None] = mapped_column(Float)
     created_at: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now())
 
-    __table_args__ = (
-        Index("idx_evaluation_results_run_id", "evaluation_run_id"),
-    )
+    __table_args__ = (Index("idx_evaluation_results_run_id", "evaluation_run_id"),)

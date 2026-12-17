@@ -47,14 +47,18 @@ def archive_active_reports_for_knowledge_base(
     sendo substituído). Chamada apenas quando um novo relatório termina com sucesso, para que uma
     nova análise que falhe nunca derrube o relatório anterior ainda válido."""
     now = datetime.now(timezone.utc)
-    updated = db.execute(
-        select(LegalDocument).where(
-            LegalDocument.knowledge_base_id == knowledge_base_id,
-            LegalDocument.environment == environment,
-            LegalDocument.deleted_at.is_(None),
-            LegalDocument.processing_status == LegalDocumentProcessingStatusEnum.COMPLETED,
+    updated = (
+        db.execute(
+            select(LegalDocument).where(
+                LegalDocument.knowledge_base_id == knowledge_base_id,
+                LegalDocument.environment == environment,
+                LegalDocument.deleted_at.is_(None),
+                LegalDocument.processing_status == LegalDocumentProcessingStatusEnum.COMPLETED,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     if not updated:
         return 0
@@ -75,14 +79,18 @@ def archive_stale_attempts_for_knowledge_base(
     """Limpa tentativas PENDING/FAILED anteriores (nunca toca num relatório COMPLETED) antes de
     iniciar uma nova análise, para não acumular lixo de tentativas antigas."""
     now = datetime.now(timezone.utc)
-    stale = db.execute(
-        select(LegalDocument).where(
-            LegalDocument.knowledge_base_id == knowledge_base_id,
-            LegalDocument.environment == environment,
-            LegalDocument.deleted_at.is_(None),
-            LegalDocument.processing_status != LegalDocumentProcessingStatusEnum.COMPLETED,
+    stale = (
+        db.execute(
+            select(LegalDocument).where(
+                LegalDocument.knowledge_base_id == knowledge_base_id,
+                LegalDocument.environment == environment,
+                LegalDocument.deleted_at.is_(None),
+                LegalDocument.processing_status != LegalDocumentProcessingStatusEnum.COMPLETED,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     for document in stale:
         document.deleted_at = now
@@ -137,10 +145,7 @@ def get_latest_report_for_knowledge_base(
     if environment is not None:
         conditions.append(LegalDocument.environment == environment)
     return db.execute(
-        select(LegalDocument)
-        .where(*conditions)
-        .order_by(LegalDocument.created_at.desc())
-        .limit(1)
+        select(LegalDocument).where(*conditions).order_by(LegalDocument.created_at.desc()).limit(1)
     ).scalar()
 
 

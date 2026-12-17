@@ -1,4 +1,5 @@
 """RAG retrieval service."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -28,7 +29,7 @@ class RetrievalService:
             return []
         tokens: list[str] = []
         for token in text.lower().split():
-            clean = token.strip('.,;:!?"\'()[]{}-_')
+            clean = token.strip(".,;:!?\"'()[]{}-_")
             if clean:
                 tokens.append(clean)
         return tokens

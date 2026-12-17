@@ -26,11 +26,7 @@ class ClientCreate(BaseModel):
         examples=["Acme Corporation"],
     )
 
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [{"slug": "acme-corp", "name": "Acme Corporation"}]
-        }
-    )
+    model_config = ConfigDict(json_schema_extra={"examples": [{"slug": "acme-corp", "name": "Acme Corporation"}]})
 
     @field_validator("slug")
     @classmethod

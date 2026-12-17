@@ -241,9 +241,7 @@ async def get_latest_compliance_report(
 
     document = get_latest_report_for_knowledge_base(db, knowledge_base_id=knowledge_base_id)
     if document is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="No report found for this knowledge base"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No report found for this knowledge base")
     return _legal_document_to_status_response(document)
 
 
