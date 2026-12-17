@@ -81,3 +81,59 @@ antes de rodar o RAGAS. O controle tem só 3 perguntas, então os números dele 
 Rode o mesmo comando com a mesma configuração. Ao trocar o modelo ou os parâmetros da busca, registre o
 novo JSON em `resultados/` e compare com as tabelas acima. Uma rodada isolada do LLM varia: para afirmar
 melhora, rode mais de uma vez.
+
+## Feature 003 — ingestão da LGPD e análise com trechos recuperados
+
+Mesmo comando e mesma configuração da linha de base. Três rodadas na branch `feature/003-ingestao-lgpd`
+(base 96a51f5, mudanças ainda não commitadas na época), com a LGPD ingerida por dispositivo (349 trechos,
+versão `3804dfd09299` nas rodadas B e C; 350 trechos com o parser anterior na A).
+
+| Rodada | JSON | Diferença de código |
+|---|---|---|
+| A | [`2026-12-17-175436-96a51f5.json`](resultados/2026-12-17-175436-96a51f5.json) | teto da resposta 2.048; parser ainda com 3 dispositivos indevidos |
+| B | [`2026-12-17-182447-96a51f5.json`](resultados/2026-12-17-182447-96a51f5.json) | teto 3.072; parser corrigido |
+| C (final) | [`2026-12-17-205426-96a51f5.json`](resultados/2026-12-17-205426-96a51f5.json) | B + `format: json` na análise |
+
+### Gabarito v2 e controle
+
+| Métrica | Linha de base (002) | A | B | C |
+|---|---|---|---|---|
+| Recall v2 (13 violações) | 0/13 | 3/13 | 1/13 | 0/13 |
+| Precisão de artigos v2 | 0,75 | 0,86 | 0,75 | 0,71 |
+| Falsos positivos no controle | 2 | 2 | 1 | 2 |
+| Análises que falharam | 0/3 | 1/3 (v1: JSON inválido) | 0/3* | 0/3 |
+
+\* Na rodada B a análise do controle falhou uma vez com JSON inválido; o comando de avaliação a refez.
+
+### RAGAS (golden escrito à mão)
+
+| Cenário | Métrica | Linha de base | A | B | C |
+|---|---|---|---|---|---|
+| v2 | faithfulness / answer_relevancy / context_precision / context_recall | 0,33 / 0,37 / 0,09 / 0,28 | 0,25 / 0,28 / 0,16 / 0,31 | 0,28 / 0,41 / 0,09 / 0,35 | 0,30 / 0,53 / 0,18 / 0,17 |
+| controle | idem | 0,06 / 0,65 / 0,33 / 0,44 | 0,12 / 0,50 / 0,21 / 0,44 | 0,50 / 0,00 / 0,23 / 0,56 | 0,28 / 0,26 / 0,26 / 0,78 |
+| v1 | idem | 0,28 / 0,27 / 0,23 / 0,37 | — (análise falhou) | 0,15 / 0,38 / 0,46 / 0,49 | 0,24 / 0,27 / 0,29 / 0,56 |
+
+### Critérios obrigatórios da spec (SC-001 a SC-003)
+
+Conferidos nos 11 relatórios concluídos durante as medições, no banco do tenant:
+- **SC-001**: nenhuma análise foi cortada em silêncio. O Ollama recusa o prompt que não cabe
+  (`truncate: false`) e a conferência prompt + resposta ≤ contexto não disparou. Os prompts tiveram de
+  7,4 mil a 9,2 mil tokens, num contexto de 16.384.
+- **SC-002**: nenhum artigo inexistente ficou no relatório. Citações sem respaldo foram descartadas e
+  registradas em `citacoes_descartadas`: de 0 a 8 por relatório, quase todas `nao_recuperado` e uma
+  `inexistente`.
+- **SC-003**: 100% dos artigos mantidos têm `fundamentos` (0 artigos sem fundamento em 11 relatórios).
+
+### Leitura
+
+- **Variância:** com uma rodada por configuração, a variação entre rodadas do mesmo código (recall
+  1/13 → 0/13 entre B e C; FP 1 → 2) é do mesmo tamanho do efeito. Nenhuma diferença de recall ou
+  precisão é distinguível da variação do mistral. A meta não bloqueante do SC-006 (recall ≥ 3/13) foi
+  atingida só na rodada A e não se confirmou.
+- **Efeitos misturados:** a feature muda duas coisas ao mesmo tempo — o texto da lei (antes com
+  mojibake, agora com acentos e dividido por dispositivo) e a forma de entregá-lo ao modelo (trechos
+  recuperados em vez do texto inteiro truncado). Estas medições não separam os dois efeitos.
+- **O que melhorou de forma verificável** são as garantias estruturais: nada é cortado em silêncio,
+  nenhum artigo citado deixa de existir e todo artigo vem com os trechos que o fundamentam. A qualidade
+  da detecção de violações continua limitada pelo modelo de geração. É candidata a uma feature própria
+  (modelo maior, prompt por tabela ou mais rodadas por medição).

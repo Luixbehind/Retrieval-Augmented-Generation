@@ -1,0 +1,86 @@
+{
+  "executado_em": "2026-12-17T20:54:26.737521Z",
+  "commit": "96a51f5",
+  "config": {
+    "llm_model": "mistral",
+    "embedding_model": "bge-m3",
+    "judge_model": "qwen2.5:7b-instruct",
+    "top_k": 10,
+    "similarity_threshold": 0.1,
+    "hybrid_weight_bm25": 0.7,
+    "hybrid_weight_vector": 0.3
+  },
+  "cenarios": [
+    {
+      "cenario": "saudeconecta_v2",
+      "status": "ok",
+      "erro": null,
+      "recall": 0.0,
+      "recall_por_severidade": {
+        "alta": 0.0,
+        "media": 0.0
+      },
+      "precisao_artigos": 0.7142857142857143,
+      "encontrados": [],
+      "nao_encontrados": [
+        "V01",
+        "V02",
+        "V03",
+        "V04",
+        "V05",
+        "V06",
+        "V07",
+        "V08",
+        "V09",
+        "V10",
+        "V11",
+        "V12",
+        "V13"
+      ],
+      "revisao": [],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.2957049486461251,
+        "answer_relevancy": 0.526962671517716,
+        "context_precision": 0.17857142855777117,
+        "context_recall": 0.16666666666666666
+      }
+    },
+    {
+      "cenario": "controle_conforme",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": 2,
+      "ragas": {
+        "faithfulness": 0.2833333333333333,
+        "answer_relevancy": 0.2582123328084401,
+        "context_precision": 0.2559523809459821,
+        "context_recall": 0.7777777777777777
+      }
+    },
+    {
+      "cenario": "saudeconecta_v1",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.24123677248677247,
+        "answer_relevancy": 0.2681997157123232,
+        "context_precision": 0.29344135801451066,
+        "context_recall": 0.5555555555555556
+      }
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "executado_em": "2026-12-17T17:54:36.996967Z",
+  "commit": "96a51f5",
+  "config": {
+    "llm_model": "mistral",
+    "embedding_model": "bge-m3",
+    "judge_model": "qwen2.5:7b-instruct",
+    "top_k": 10,
+    "similarity_threshold": 0.1,
+    "hybrid_weight_bm25": 0.7,
+    "hybrid_weight_vector": 0.3
+  },
+  "cenarios": [
+    {
+      "cenario": "saudeconecta_v2",
+      "status": "ok",
+      "erro": null,
+      "recall": 0.23076923076923078,
+      "recall_por_severidade": {
+        "alta": 0.25,
+        "media": 0.2
+      },
+      "precisao_artigos": 0.8571428571428571,
+      "encontrados": [
+        "V07",
+        "V08",
+        "V11"
+      ],
+      "nao_encontrados": [
+        "V01",
+        "V03",
+        "V04",
+        "V05",
+        "V06",
+        "V09",
+        "V12",
+        "V13"
+      ],
+      "revisao": [
+        {
+          "violation_id": "V02",
+          "motivo": "sem_artigo",
+          "achado": "O tratamento de dados de saúde é realizado mediante consentimento específico e destacado do titular, coletado no cadastro e registrado com data e hora. Porém, não é especificado se houve informação prévia sobre o caráter internacional da operação. (Art. 33, VIII)"
+        },
+        {
+          "violation_id": "V10",
+          "motivo": "sem_artigo",
+          "achado": "A Controladora não se obriga a comunicar a autoridade nacional nem os titulares afetados em caso de incidente de segurança. (Art. 22, § 2º)"
+        }
+      ],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.24533730158730158,
+        "answer_relevancy": 0.27709023419450257,
+        "context_precision": 0.156249999984375,
+        "context_recall": 0.3145833333333333
+      }
+    },
+    {
+      "cenario": "controle_conforme",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": 2,
+      "ragas": {
+        "faithfulness": 0.125,
+        "answer_relevancy": 0.49607182210124173,
+        "context_precision": 0.21428571427499998,
+        "context_recall": 0.4444444444444444
+      }
+    },
+    {
+      "cenario": "saudeconecta_v1",
+      "status": "falhou",
+      "erro": "LLM response was not valid JSON",
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": null,
+      "ragas": null
+    }
+  ]
+}
