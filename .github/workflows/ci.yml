@@ -4,37 +4,45 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  quality:
+    name: lint e testes
     runs-on: ubuntu-latest
+    env:
+      POETRY_VERSION: "2.3.4"
+      POETRY_VIRTUALENVS_IN_PROJECT: "true"
+      POETRY_NO_INTERACTION: "1"
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare environment file
-        env:
-          POSTGRES_DB: ${{ vars.POSTGRES_DB }}
-          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          DATABASE_URL_DOCKER: ${{ secrets.DATABASE_URL_DOCKER }}
-          APP_NAME: ${{ vars.APP_NAME }}
-          API_V1_PREFIX: ${{ vars.API_V1_PREFIX }}
-          HOST: ${{ vars.HOST }}
-          PORT: ${{ vars.PORT }}
-          RELOAD: ${{ vars.RELOAD }}
-        run: |
-          cat > .env <<EOF
-          POSTGRES_DB=${POSTGRES_DB:-rag}
-          POSTGRES_USER=${POSTGRES_USER:-postgres}
-          POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
-          DATABASE_URL_DOCKER=${DATABASE_URL_DOCKER:-postgresql+psycopg://postgres:postgres@db:5432/rag}
-          APP_NAME=${APP_NAME:-RAG API}
-          API_V1_PREFIX=${API_V1_PREFIX:-/api/v1}
-          HOST=${HOST:-0.0.0.0}
-          PORT=${PORT:-8000}
-          RELOAD=${RELOAD:-false}
-          EOF
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-      - name: Start stack
-        run: docker compose up --build -d
+      - name: Instalar Poetry
+        run: pip install "poetry==${POETRY_VERSION}"
+
+      - name: Cache do ambiente virtual
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-py3.12-${{ hashFiles('poetry.lock') }}
+
+      - name: Instalar dependências
+        run: poetry install --no-interaction
+
+      - name: Lint (ruff check)
+        run: poetry run ruff check .
+
+      - name: Formatação (ruff format --check)
+        run: poetry run ruff format --check .
+
+      - name: Testes (pytest)
+        run: poetry run pytest
