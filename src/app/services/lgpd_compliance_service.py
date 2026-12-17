@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import logging
 import re
 from io import BytesIO
 from pathlib import Path
@@ -25,11 +26,25 @@ from app.repositories.legal_documents_repository import (
     save_compliance_report_chunks,
     start_compliance_report,
 )
-from app.schemas.lgpd_compliance import ApplicableArticle, LgpdComplianceResponse
-from app.services.document_processing import call_ollama_json, normalize_embedding, request_embedding
+from app.legal.articles import parse_citations
+from app.schemas.lgpd_compliance import ApplicableArticle, CitacaoDescartada, LgpdComplianceResponse
+from app.services.document_processing import ContextLimitExceeded, call_ollama_json, request_embeddings_batch
+from app.services.lgpd_retrieval import (
+    PromptTruncated,
+    RetrievedProvision,
+    DEFAULT_CHARS_PER_TOKEN,
+    build_legal_context,
+    check_generation,
+    check_prompt_fits,
+    ingested_index,
+)
 from app.services.llm_json import extract_json_object
 
-LGPD_FILE_PATH = Path("data/legal/lgpd/lgpd_clean.txt")
+logger = logging.getLogger(__name__)
+
+# Campos que o serviço calcula (feature 003): ignorados se vierem do LLM.
+_COMPUTED_REPORT_FIELDS = {"report_id", "citacoes_descartadas"}
+_COMPUTED_ARTICLE_FIELDS = {"fundamentos"}
 
 
 def parse_llm_report(payload: dict) -> LgpdComplianceResponse:
@@ -39,11 +54,11 @@ def parse_llm_report(payload: dict) -> LgpdComplianceResponse:
     com extra="forbid", então os extras são removidos aqui. Campo obrigatório ausente ou de tipo errado
     continua falhando. `report_id` nunca vem do LLM: é definido ao persistir o relatório.
     """
-    known = set(LgpdComplianceResponse.model_fields) - {"report_id"}
+    known = set(LgpdComplianceResponse.model_fields) - _COMPUTED_REPORT_FIELDS
     cleaned = {key: value for key, value in payload.items() if key in known}
     articles = cleaned.get("applicable_articles")
     if isinstance(articles, list):
-        article_fields = set(ApplicableArticle.model_fields)
+        article_fields = set(ApplicableArticle.model_fields) - _COMPUTED_ARTICLE_FIELDS
         cleaned["applicable_articles"] = [
             {key: value for key, value in item.items() if key in article_fields} if isinstance(item, dict) else item
             for item in articles
@@ -51,46 +66,108 @@ def parse_llm_report(payload: dict) -> LgpdComplianceResponse:
     return LgpdComplianceResponse.model_validate(cleaned)
 
 
-def _load_lgpd_context() -> str:
-    resolved_path = LGPD_FILE_PATH.expanduser()
-    if not resolved_path.exists():
-        raise RuntimeError(f"LGPD file not found at {resolved_path}")
+def validate_applicable_articles(
+    report: LgpdComplianceResponse,
+    retrieved: list[RetrievedProvision],
+    ingested: dict[str, set[str]],
+) -> LgpdComplianceResponse:
+    """Mantém só artigos vigentes e recuperados, com os trechos que os fundamentam; registra os demais
+    em `citacoes_descartadas` (FR-005, FR-006, research D7). Pontos, riscos e recomendações não mudam.
 
-    lgpd_text = resolved_path.read_text(encoding="utf-8-sig").strip()
-    if not lgpd_text:
-        raise RuntimeError(f"LGPD file is empty at {resolved_path}")
-    return lgpd_text
+    `ingested`: rótulo do artigo → incisos do caput ingeridos. Citação com inciso só fica se aquele
+    inciso foi recuperado (decisão do usuário no review: não fundamentar um inciso com outro)."""
+    by_article: dict[str, list[RetrievedProvision]] = {}
+    for provision in sorted(retrieved, key=lambda p: p.position):
+        by_article.setdefault(provision.article_label, []).append(provision)
+
+    kept: list[ApplicableArticle] = []
+    discarded: list[CitacaoDescartada] = list(report.citacoes_descartadas)
+    for item in report.applicable_articles:
+        # Citação com vários dispositivos ("Art. 7º, I e V"): fica se algum existe e foi recuperado, e os
+        # fundamentos são os de todos os recuperados.
+        existing = [
+            (label, inciso)
+            for label, inciso in parse_citations(item.article)
+            if label in ingested and (inciso is None or inciso in ingested[label])
+        ]
+        if not existing:
+            discarded.append(
+                CitacaoDescartada(article=item.article, description=item.description, motivo="inexistente")
+            )
+            continue
+        fundamentos: list[str] = []
+        for label, inciso in existing:
+            provisions = by_article.get(label, [])
+            if inciso:
+                # Só o inciso do caput ("Art. 52, I"), não o de mesmo número num § ("Art. 52, § 1º, I").
+                provisions = [p for p in provisions if p.reference.split(", ")[1:] == [inciso]]
+            fundamentos.extend(p.reference for p in provisions if p.reference not in fundamentos)
+        if not fundamentos:
+            discarded.append(
+                CitacaoDescartada(article=item.article, description=item.description, motivo="nao_recuperado")
+            )
+            continue
+        kept.append(item.model_copy(update={"fundamentos": fundamentos}))
+
+    return report.model_copy(update={"applicable_articles": kept, "citacoes_descartadas": discarded})
+
+
+_EMPTY_SECTION_TEXT = {
+    "Resumo executivo": "Resumo não informado.",
+    "Pontos corretos": "Nenhum ponto correto identificado.",
+    "Pontos fora da lei": "Nenhum ponto fora da lei identificado.",
+    "Artigos da LGPD aplicáveis": "Nenhum artigo aplicável identificado.",
+    "Riscos": "Nenhum risco identificado.",
+    "Recomendações": "Nenhuma recomendação identificada.",
+}
+
+ReportItem = tuple[str, str | None, str]  # (seção, artigo, conteúdo)
+
+
+def _article_item_text(item: ApplicableArticle) -> str:
+    text = f"{item.article}: {item.description}"
+    if item.fundamentos:
+        text += f" (fundamentos: {'; '.join(item.fundamentos)})"
+    return text
+
+
+def build_report_items(report: LgpdComplianceResponse) -> list[ReportItem]:
+    """Um item por achado, na ordem do relatório (FR-007 da 003): é a unidade indexada para o chat.
+    Seção vazia vira um item com o texto padrão, para o chat saber que não há achados ali."""
+    by_section: list[tuple[str, list[tuple[str | None, str]]]] = [
+        ("Resumo executivo", [(None, report.summary.strip())] if report.summary.strip() else []),
+        ("Pontos corretos", [(None, text) for text in report.points_correct]),
+        ("Pontos fora da lei", [(None, text) for text in report.points_outside_law]),
+        (
+            "Artigos da LGPD aplicáveis",
+            [(item.article, _article_item_text(item)) for item in report.applicable_articles],
+        ),
+        ("Riscos", [(None, text) for text in report.risks]),
+        ("Recomendações", [(None, text) for text in report.recommendations]),
+    ]
+    items: list[ReportItem] = []
+    for section, entries in by_section:
+        entries = [(article, text.strip()) for article, text in entries if text and text.strip()]
+        if not entries:
+            entries = [(None, _EMPTY_SECTION_TEXT[section])]
+        items.extend((section, article, text) for article, text in entries)
+    return items
+
+
+def _group_items(items: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Agrupa (seção, texto) consecutivos da mesma seção, preservando a ordem."""
+    sections: list[tuple[str, str]] = []
+    for section, text in items:
+        if sections and sections[-1][0] == section:
+            sections[-1] = (section, f"{sections[-1][1]}\n{text}")
+        else:
+            sections.append((section, text))
+    return sections
 
 
 def build_report_sections(report: LgpdComplianceResponse) -> list[tuple[str, str]]:
-    sections: list[tuple[str, str]] = [
-        ("Resumo executivo", report.summary.strip() or "Resumo não informado."),
-        (
-            "Pontos corretos",
-            "\n".join(report.points_correct) if report.points_correct else "Nenhum ponto correto identificado.",
-        ),
-        (
-            "Pontos fora da lei",
-            "\n".join(report.points_outside_law)
-            if report.points_outside_law
-            else "Nenhum ponto fora da lei identificado.",
-        ),
-        (
-            "Artigos da LGPD aplicáveis",
-            "\n".join(f"{item.article}: {item.description}" for item in report.applicable_articles)
-            if report.applicable_articles
-            else "Nenhum artigo aplicável identificado.",
-        ),
-        (
-            "Riscos",
-            "\n".join(report.risks) if report.risks else "Nenhum risco identificado.",
-        ),
-        (
-            "Recomendações",
-            "\n".join(report.recommendations) if report.recommendations else "Nenhuma recomendação identificada.",
-        ),
-    ]
-    return sections
+    """Seções do relatório para HTML/PDF: os itens agrupados por seção."""
+    return _group_items([(section, text) for section, _, text in build_report_items(report)])
 
 
 def _finalize_completed_report(
@@ -107,16 +184,16 @@ def _finalize_completed_report(
     try:
         archive_active_reports_for_knowledge_base(db, knowledge_base_id=knowledge_base_id)
         mark_edited_if_published(db, knowledge_base_id=knowledge_base_id)
-        sections = build_report_sections(report)
-        save_compliance_report_chunks(db, legal_document_id=legal_document_id, sections=sections)
-
-        chunk_rows = db.execute(select(LegalChunk).where(LegalChunk.document_id == legal_document_id)).scalars().all()
-
-        for chunk_row in chunk_rows:
-            chunk_text = (chunk_row.content or "").strip()
-            if not chunk_text:
-                continue
-            chunk_row.embedding = normalize_embedding(request_embedding(chunk_text))
+        items = build_report_items(report)
+        embeddings = request_embeddings_batch([text for _, _, text in items])
+        save_compliance_report_chunks(
+            db,
+            legal_document_id=legal_document_id,
+            items=[
+                (section, article, text, vector)
+                for (section, article, text), vector in zip(items, embeddings, strict=True)
+            ],
+        )
 
         result_payload = report.model_dump(mode="json")
         result_payload["report_id"] = str(legal_document_id)
@@ -220,8 +297,10 @@ def get_report_sections_by_id(db: Session, report_id: str | UUID) -> tuple[str, 
         .scalars()
         .all()
     )
-    sections = [(row.article or "Relatório", row.content or "") for row in rows]
-    return legal_document.title, sections
+    # Relatórios da 003 em diante: um chunk por item, com a seção em `section` (reagrupados aqui).
+    # Relatórios anteriores: um chunk por seção, com o título em `article` e `section` vazio.
+    items = [(row.section or row.article or "Relatório", row.content or "") for row in rows]
+    return legal_document.title, _group_items(items)
 
 
 def slugify_report_name(value: str) -> str:
@@ -253,6 +332,61 @@ def start_lgpd_compliance_analysis(
     )
 
 
+# Margem sobre a razão real medida, na nova tentativa depois de uma contagem exata do modelo.
+_RATIO_SAFETY = 0.95
+
+
+def _generate_report_response(
+    db: Session, *, schema_sql: str, terms_text: str
+) -> tuple[dict, list[RetrievedProvision], dict[str, set[str]]]:
+    """Monta o prompt com os trechos recuperados e gera a resposta sem nenhum corte silencioso (FR-004).
+
+    O orçamento é dividido por estimativa; o modelo dá a contagem exata (recusa com `truncate: false` ou
+    `prompt_eval_count`). Se a estimativa errou para menos (ex.: SQL denso), refaz uma vez com a razão
+    caracteres/token real; se ainda não couber, a análise falha com a contagem do modelo."""
+    template = build_structured_schema_terms_prompt(lgpd_context="", schema_sql="", terms_text="")
+    ingested = ingested_index(db)
+    chars_per_token = DEFAULT_CHARS_PER_TOKEN
+    for attempt in (1, 2):
+        lgpd_context, retrieved = build_legal_context(
+            db, schema_sql=schema_sql, terms_text=terms_text, fixed_prompt=template, chars_per_token=chars_per_token
+        )
+        prompt = build_structured_schema_terms_prompt(
+            lgpd_context=lgpd_context, schema_sql=schema_sql, terms_text=terms_text
+        )
+        check_prompt_fits(prompt, chars_per_token)
+        db.rollback()  # não segura transação (nem lock em lgpd_provisions) durante a geração, que leva minutos
+        try:
+            response = call_ollama_json(
+                "/api/generate",
+                {
+                    "model": settings.llm_model,
+                    "prompt": prompt,
+                    "stream": False,
+                    # JSON garantido pelo Ollama: sem isso o mistral às vezes devolve JSON inválido (medido).
+                    "format": "json",
+                    "options": {"num_predict": settings.llm_answer_reserve_tokens},
+                },
+                strict_context=True,
+            )
+            check_generation(response)
+            logger.info(
+                "Geração da análise: %s tokens de prompt, %s de resposta (teto %d), contexto %d",
+                response.get("prompt_eval_count"),
+                response.get("eval_count"),
+                settings.llm_answer_reserve_tokens,
+                settings.llm_num_ctx,
+            )
+            return response, retrieved, ingested
+        except (ContextLimitExceeded, PromptTruncated) as exc:
+            real_tokens = exc.requested_tokens if isinstance(exc, ContextLimitExceeded) else exc.prompt_tokens
+            if attempt == 2 or not real_tokens:
+                raise
+            chars_per_token = len(prompt) / real_tokens * _RATIO_SAFETY
+            logger.info("Contagem real acima da estimativa; nova tentativa com %.2f caracteres/token", chars_per_token)
+    raise AssertionError("inalcançável")
+
+
 def run_lgpd_compliance_analysis(
     database_url: str,
     *,
@@ -268,25 +402,15 @@ def run_lgpd_compliance_analysis(
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     db = session_factory()
     try:
-        lgpd_context = _load_lgpd_context()
-        prompt = build_structured_schema_terms_prompt(
-            lgpd_context=lgpd_context,
-            schema_sql=schema_sql,
-            terms_text=terms_text,
-        )
-
-        response = call_ollama_json(
-            "/api/generate",
-            {
-                "model": settings.llm_model,
-                "prompt": prompt,
-                "stream": False,
-            },
-        )
-
+        response, retrieved, ingested = _generate_report_response(db, schema_sql=schema_sql, terms_text=terms_text)
         llm_text = str(response.get("response", "")).strip()
         payload = extract_json_object(llm_text)
-        report = parse_llm_report(payload)
+        report = validate_applicable_articles(parse_llm_report(payload), retrieved, ingested)
+        logger.info(
+            "Análise LGPD: %d artigos mantidos, %d citações descartadas",
+            len(report.applicable_articles),
+            len(report.citacoes_descartadas),
+        )
         _finalize_completed_report(db, report, legal_document_id=legal_document_id, knowledge_base_id=knowledge_base_id)
     except Exception as exc:  # noqa: BLE001 - background task must capture any processing failure
         try:

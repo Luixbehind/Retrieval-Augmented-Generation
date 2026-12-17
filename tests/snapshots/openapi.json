@@ -10,6 +10,14 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "fundamentos": {
+            "description": "Referências dos trechos da LGPD recuperados na análise que fundamentam o artigo (ex.: 'Art. 7º, V'). Vazio em relatórios anteriores à feature 003.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fundamentos",
+            "type": "array"
           }
         },
         "required": [
@@ -45,6 +53,35 @@
           "terms_file"
         ],
         "title": "Body_analyze_lgpd_compliance_api_v1_lgpd_compliance_analyze_post",
+        "type": "object"
+      },
+      "CitacaoDescartada": {
+        "description": "Artigo citado pelo modelo e removido de `applicable_articles` na validação.",
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "motivo": {
+            "description": "`inexistente`: não é artigo vigente da LGPD; `nao_recuperado`: existe, mas nenhum trecho dele foi recuperado para a análise.",
+            "enum": [
+              "inexistente",
+              "nao_recuperado"
+            ],
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "article",
+          "description",
+          "motivo"
+        ],
+        "title": "CitacaoDescartada",
         "type": "object"
       },
       "ClientCreate": {
@@ -1035,6 +1072,14 @@
               "$ref": "#/components/schemas/ApplicableArticle"
             },
             "title": "Applicable Articles",
+            "type": "array"
+          },
+          "citacoes_descartadas": {
+            "description": "Citações de artigos removidas na validação. Vazio em relatórios anteriores à feature 003.",
+            "items": {
+              "$ref": "#/components/schemas/CitacaoDescartada"
+            },
+            "title": "Citacoes Descartadas",
             "type": "array"
           },
           "overall_status": {

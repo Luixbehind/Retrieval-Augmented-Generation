@@ -10,7 +10,7 @@ from app.services.document_processing import call_ollama_json
 def generate_report_answer(query: str, chunks: list[dict[str, Any]]) -> str | None:
     """Gera uma resposta em linguagem natural para a pergunta, usando os trechos do relatório recuperados como contexto."""
     report_context = "\n\n".join(
-        f"[{chunk.get('article') or 'Trecho'}] {chunk.get('content') or ''}".strip()
+        f"[{chunk.get('article') or chunk.get('section') or 'Trecho'}] {chunk.get('content') or ''}".strip()
         for chunk in chunks
         if chunk.get("content")
     ).strip()
