@@ -59,11 +59,23 @@ def test_ci_roda_lint_formatacao_e_testes(workflow: dict, command: str) -> None:
     assert any(command in run for run in _run_commands(workflow)), f"Nenhum passo do CI roda `{command}`"
 
 
-def test_ci_nao_depende_de_servicos_nem_de_env(workflow: dict) -> None:
-    jobs = workflow.get("jobs", {})
+def test_ci_so_tem_o_servico_pgvector_e_nao_gera_env(workflow: dict) -> None:
+    # Revisão do FR-002 da 001 pela feature 002 (decisão do usuário): o CI pode ter um PostgreSQL + pgvector
+    # para os testes de banco, mas nunca LLM/Ollama nem arquivo .env.
+    services = [service for job in workflow.get("jobs", {}).values() for service in job.get("services", {}).values()]
+    images = [str(service.get("image", "")) for service in services]
 
-    assert all("services" not in job for job in jobs.values()), "O CI não deve depender de serviços (Postgres/Ollama)"
+    assert len(services) <= 1, f"o CI só pode ter o serviço de banco: {images}"
+    assert all(image.startswith("pgvector/pgvector:") for image in images), images
+    assert not any("ollama" in str(service).lower() for service in services)
     assert not any(".env" in run for run in _run_commands(workflow)), "O CI não deve gerar arquivo .env"
+
+
+def test_ci_define_banco_dos_testes_db(workflow: dict) -> None:
+    job = workflow["jobs"]["quality"]
+
+    assert "postgres" in job.get("services", {}), "o job quality precisa do serviço postgres (FR-009 da 002)"
+    assert job.get("env", {}).get("TEST_DATABASE_URL", "").startswith("postgresql+psycopg://")
 
 
 # --- Código morto (FR-005) e parser único de JSON (FR-006) ---
