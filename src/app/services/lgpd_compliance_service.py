@@ -25,11 +25,30 @@ from app.repositories.legal_documents_repository import (
     save_compliance_report_chunks,
     start_compliance_report,
 )
-from app.schemas.lgpd_compliance import LgpdComplianceResponse
+from app.schemas.lgpd_compliance import ApplicableArticle, LgpdComplianceResponse
 from app.services.document_processing import call_ollama_json, normalize_embedding, request_embedding
 from app.services.llm_json import extract_json_object
 
 LGPD_FILE_PATH = Path("data/legal/lgpd/lgpd_clean.txt")
+
+
+def parse_llm_report(payload: dict) -> LgpdComplianceResponse:
+    """Valida o JSON do LLM descartando campos que o schema não conhece (FR-014 da 002).
+
+    Modelos locais às vezes acrescentam chaves (ex.: `additional_information`); o schema público continua
+    com extra="forbid", então os extras são removidos aqui. Campo obrigatório ausente ou de tipo errado
+    continua falhando. `report_id` nunca vem do LLM: é definido ao persistir o relatório.
+    """
+    known = set(LgpdComplianceResponse.model_fields) - {"report_id"}
+    cleaned = {key: value for key, value in payload.items() if key in known}
+    articles = cleaned.get("applicable_articles")
+    if isinstance(articles, list):
+        article_fields = set(ApplicableArticle.model_fields)
+        cleaned["applicable_articles"] = [
+            {key: value for key, value in item.items() if key in article_fields} if isinstance(item, dict) else item
+            for item in articles
+        ]
+    return LgpdComplianceResponse.model_validate(cleaned)
 
 
 def _load_lgpd_context() -> str:
@@ -267,7 +286,7 @@ def run_lgpd_compliance_analysis(
 
         llm_text = str(response.get("response", "")).strip()
         payload = extract_json_object(llm_text)
-        report = LgpdComplianceResponse.model_validate(payload)
+        report = parse_llm_report(payload)
         _finalize_completed_report(db, report, legal_document_id=legal_document_id, knowledge_base_id=knowledge_base_id)
     except Exception as exc:  # noqa: BLE001 - background task must capture any processing failure
         try:

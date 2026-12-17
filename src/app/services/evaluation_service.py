@@ -45,15 +45,21 @@ def _retrieve_and_answer(db: Session, *, knowledge_base_id: UUID, question: str)
     normalized_embedding = normalize_embedding(embedding)
     retrieval_service = RetrievalService(db)
 
-    results = asyncio.run(
-        retrieval_service.retrieve_lgpd(
-            normalized_embedding,
-            question,
-            similarity_threshold=DEFAULT_SIMILARITY_THRESHOLD,
-            environment=ContentEnvironmentEnum.PUBLISHED,
-            knowledge_base_id=knowledge_base_id,
+    # Loop próprio em vez de asyncio.run: depois que o ragas é importado, o nest_asyncio troca asyncio.run
+    # por uma versão que exige um loop corrente na thread, e a 2ª avaliação no processo falhava (FR-015 da 002).
+    loop = asyncio.new_event_loop()
+    try:
+        results = loop.run_until_complete(
+            retrieval_service.retrieve_lgpd(
+                normalized_embedding,
+                question,
+                similarity_threshold=DEFAULT_SIMILARITY_THRESHOLD,
+                environment=ContentEnvironmentEnum.PUBLISHED,
+                knowledge_base_id=knowledge_base_id,
+            )
         )
-    )
+    finally:
+        loop.close()
     answer = generate_report_answer(question, results)
     latency_ms = int((time.perf_counter() - started_at) * 1000)
     contexts = [item["content"] for item in results if item.get("content")]
