@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import html
-import json
 import re
 from io import BytesIO
 from pathlib import Path
-from typing import Any
 from uuid import UUID
 
 from reportlab.lib import colors
@@ -29,9 +27,9 @@ from app.repositories.legal_documents_repository import (
 )
 from app.schemas.lgpd_compliance import LgpdComplianceResponse
 from app.services.document_processing import call_ollama_json, normalize_embedding, request_embedding
+from app.services.llm_json import extract_json_object
 
 LGPD_FILE_PATH = Path("data/legal/lgpd/lgpd_clean.txt")
-REPORT_STORAGE_DIR = Path(settings.report_storage_dir)
 
 
 def _load_lgpd_context() -> str:
@@ -43,46 +41,6 @@ def _load_lgpd_context() -> str:
     if not lgpd_text:
         raise RuntimeError(f"LGPD file is empty at {resolved_path}")
     return lgpd_text
-
-
-# O LLM às vezes emite barras invertidas soltas (caminhos, "R$\d", LaTeX-like) que não formam
-# uma sequência de escape JSON válida (\", \\, \/, \b, \f, \n, \r, \t, \uXXXX) e quebram json.loads
-# com "Invalid \escape". Escapamos essas barras antes de tentar novamente.
-_INVALID_JSON_ESCAPE = re.compile(r'\\(?!["\\/bfnrtu])')
-
-
-def _sanitize_json_escapes(text: str) -> str:
-    return _INVALID_JSON_ESCAPE.sub(r"\\\\", text)
-
-
-def _parse_json_object(candidate: str) -> dict | None:
-    for text_to_try in (candidate, _sanitize_json_escapes(candidate)):
-        try:
-            parsed = json.loads(text_to_try)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(parsed, dict):
-            return parsed
-    return None
-
-
-def _extract_json_object(raw: str) -> dict:
-    cleaned = raw.strip()
-    if not cleaned:
-        raise ValueError("LLM returned empty response")
-
-    parsed = _parse_json_object(cleaned)
-    if parsed is not None:
-        return parsed
-
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        parsed = _parse_json_object(cleaned[start : end + 1])
-        if parsed is not None:
-            return parsed
-
-    raise ValueError("LLM response was not valid JSON")
 
 
 def build_report_sections(report: LgpdComplianceResponse) -> list[tuple[str, str]]:
@@ -225,78 +183,6 @@ def build_readable_report_pdf(report_title: str, sections: list[tuple[str, str]]
     return buffer.getvalue()
 
 
-def persist_report_files(
-    report_id: str | UUID,
-    report_title: str,
-    sections: list[tuple[str, str]],
-) -> dict[str, Any]:
-    REPORT_STORAGE_DIR.mkdir(parents=True, exist_ok=True)
-    report_dir = REPORT_STORAGE_DIR / str(report_id)
-    report_dir.mkdir(parents=True, exist_ok=True)
-
-    title_for_metadata = " | ".join(
-        f"{section_title}: {section_content}" for section_title, section_content in sections[:3]
-    )
-    html_path = report_dir / "report.html"
-    pdf_path = report_dir / "report.pdf"
-    metadata_path = report_dir / "metadata.json"
-
-    html_path.write_text(build_readable_report_html(report_title, sections), encoding="utf-8")
-    pdf_path.write_bytes(build_readable_report_pdf(report_title, sections))
-
-    payload = {
-        "report_id": str(report_id),
-        "title": title_for_metadata or report_title,
-        "html_path": str(html_path),
-        "pdf_path": str(pdf_path),
-        "stored_at": str(report_dir),
-    }
-    metadata_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-
-    return {
-        "report_id": str(report_id),
-        "title": payload["title"],
-        "html_path": html_path,
-        "pdf_path": pdf_path,
-        "stored_at": report_dir,
-    }
-
-
-def list_report_metadata() -> list[dict[str, Any]]:
-    if not REPORT_STORAGE_DIR.exists():
-        return []
-
-    metadata: list[dict[str, Any]] = []
-    for report_dir in sorted(REPORT_STORAGE_DIR.iterdir(), key=lambda item: item.name):
-        if not report_dir.is_dir():
-            continue
-        html_file = report_dir / "report.html"
-        pdf_file = report_dir / "report.pdf"
-        metadata_file = report_dir / "metadata.json"
-        if not html_file.exists() and not pdf_file.exists():
-            continue
-
-        title_source = report_dir.name
-        if metadata_file.exists():
-            try:
-                metadata_payload = json.loads(metadata_file.read_text(encoding="utf-8"))
-                title_source = metadata_payload.get("title", title_source)
-            except json.JSONDecodeError:
-                title_source = report_dir.name
-        elif html_file.exists():
-            title_source = html_file.read_text(encoding="utf-8", errors="ignore")[:240]
-
-        metadata.append(
-            {
-                "report_id": report_dir.name,
-                "title": title_source or report_dir.name,
-                "html_path": html_file,
-                "pdf_path": pdf_file,
-            }
-        )
-    return metadata
-
-
 def get_report_sections_by_id(db: Session, report_id: str | UUID) -> tuple[str, list[tuple[str, str]]]:
     legal_document = db.get(LegalDocument, report_id)
     if legal_document is None:
@@ -317,7 +203,7 @@ def get_report_sections_by_id(db: Session, report_id: str | UUID) -> tuple[str, 
     return legal_document.title, sections
 
 
-def _slugify_report_name(value: str) -> str:
+def slugify_report_name(value: str) -> str:
     normalized = re.sub(r"[^a-zA-Z0-9]+", "-", value).strip("-").lower()
     return normalized[:80] or "relatorio-lgpd"
 
@@ -378,7 +264,7 @@ def run_lgpd_compliance_analysis(
         )
 
         llm_text = str(response.get("response", "")).strip()
-        payload = _extract_json_object(llm_text)
+        payload = extract_json_object(llm_text)
         report = LgpdComplianceResponse.model_validate(payload)
         _finalize_completed_report(
             db, report, legal_document_id=legal_document_id, knowledge_base_id=knowledge_base_id

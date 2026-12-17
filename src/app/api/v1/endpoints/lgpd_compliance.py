@@ -34,7 +34,7 @@ from app.services.lgpd_compliance_service import (
     get_report_sections_by_id,
     run_lgpd_compliance_analysis,
     start_lgpd_compliance_analysis,
-    _slugify_report_name,
+    slugify_report_name,
 )
 
 router = APIRouter(prefix="/lgpd-compliance", tags=["lgpd-compliance"])
@@ -311,7 +311,7 @@ async def download_report(
         media_type = "application/pdf"
         extension = "pdf"
 
-    file_name = f"{_slugify_report_name(title)}.{extension}"
+    file_name = f"{slugify_report_name(title)}.{extension}"
     return StreamingResponse(
         iter([payload]),
         media_type=media_type,

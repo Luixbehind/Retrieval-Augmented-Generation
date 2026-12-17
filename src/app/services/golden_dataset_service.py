@@ -2,9 +2,7 @@
 RAGAS, a partir do relatório de compliance LGPD já publicado da knowledge base."""
 from __future__ import annotations
 
-import json
 import logging
-import re
 from uuid import UUID
 
 from sqlalchemy import create_engine, select
@@ -27,13 +25,11 @@ from app.repositories.knowledge_bases_repository import (
 )
 from app.repositories.legal_documents_repository import get_latest_report_for_knowledge_base
 from app.services.document_processing import call_ollama_json
+from app.services.llm_json import extract_json_array
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_NUM_QUESTIONS = 8
-
-# Mesmo problema de escapes inválidos do LLM descrito em lgpd_compliance_service._sanitize_json_escapes.
-_INVALID_JSON_ESCAPE = re.compile(r'\\(?!["\\/bfnrtu])')
 
 
 class NoPublishedReportError(Exception):
@@ -64,36 +60,6 @@ def _load_published_report_context(db: Session, *, knowledge_base_id: UUID) -> s
     return context
 
 
-def _parse_json_array(candidate: str) -> list | None:
-    for text_to_try in (candidate, _INVALID_JSON_ESCAPE.sub(r"\\\\", candidate)):
-        try:
-            parsed = json.loads(text_to_try)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(parsed, list):
-            return parsed
-    return None
-
-
-def _extract_json_array(raw: str) -> list:
-    cleaned = raw.strip()
-    if not cleaned:
-        raise ValueError("LLM returned empty response")
-
-    parsed = _parse_json_array(cleaned)
-    if parsed is not None:
-        return parsed
-
-    start = cleaned.find("[")
-    end = cleaned.rfind("]")
-    if start != -1 and end != -1 and end > start:
-        parsed = _parse_json_array(cleaned[start : end + 1])
-        if parsed is not None:
-            return parsed
-
-    raise ValueError("LLM response was not a valid JSON array")
-
-
 def generate_golden_dataset(
     db: Session, *, knowledge_base_id: UUID, num_questions: int = DEFAULT_NUM_QUESTIONS
 ) -> list[dict[str, object]]:
@@ -113,7 +79,7 @@ def generate_golden_dataset(
         },
     )
     llm_text = str(response.get("response", "")).strip()
-    proposed_items = _extract_json_array(llm_text)
+    proposed_items = extract_json_array(llm_text)
 
     created: list[dict[str, object]] = []
     for item in proposed_items[:num_questions]:
