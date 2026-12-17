@@ -5,3 +5,13 @@ from app.models.knowledge_base import KnowledgeBase
 from app.models.legal_chunk import LegalChunk
 from app.models.legal_document import LegalDocument
 from app.models.rag_query import RagQuery
+
+__all__ = [
+    "EvaluationResult",
+    "EvaluationRun",
+    "GoldenQuestion",
+    "KnowledgeBase",
+    "LegalChunk",
+    "LegalDocument",
+    "RagQuery",
+]

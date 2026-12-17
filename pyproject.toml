@@ -40,3 +40,12 @@ scrape-lgpd = "app.services.lgpd_scraper:main"
 [build-system]
 requires = ["poetry-core>=2.0.0"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint.per-file-ignores]
+# Imports depois de ajustar o sys.path e import de app.models só pelo efeito colateral (registro no metadata).
+"migrations/env.py" = ["E402", "F401"]
