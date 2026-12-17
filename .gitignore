@@ -8,3 +8,7 @@ htmlcov/
 build/
 dist/
 .env
+
+# Documentos acadêmicos pessoais e rascunhos (fora do produto; ver specs/001-rag-higiene-codigo, FR-007)
+/*.docx
+/scratch_*.txt
