@@ -1,0 +1,91 @@
+{
+  "executado_em": "2026-12-17T12:43:23.764907Z",
+  "commit": "af3d50a",
+  "config": {
+    "llm_model": "mistral",
+    "embedding_model": "bge-m3",
+    "judge_model": "qwen2.5:7b-instruct",
+    "top_k": 10,
+    "similarity_threshold": 0.1,
+    "hybrid_weight_bm25": 0.7,
+    "hybrid_weight_vector": 0.3
+  },
+  "cenarios": [
+    {
+      "cenario": "saudeconecta_v2",
+      "status": "ok",
+      "erro": null,
+      "recall": 0.0,
+      "recall_por_severidade": {
+        "alta": 0.0,
+        "media": 0.0
+      },
+      "precisao_artigos": 0.75,
+      "encontrados": [],
+      "nao_encontrados": [
+        "V01",
+        "V02",
+        "V03",
+        "V04",
+        "V05",
+        "V06",
+        "V07",
+        "V08",
+        "V09",
+        "V11",
+        "V12",
+        "V13"
+      ],
+      "revisao": [
+        {
+          "violation_id": "V10",
+          "motivo": "sem_artigo",
+          "achado": "Não se especifica se há comunicação à autoridade nacional ou aos titulares afetados em caso de incidente de segurança"
+        }
+      ],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.32748015873015873,
+        "answer_relevancy": 0.37470879395097717,
+        "context_precision": 0.08854166665911459,
+        "context_recall": 0.28125
+      }
+    },
+    {
+      "cenario": "controle_conforme",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": 2,
+      "ragas": {
+        "faithfulness": 0.05555555555555555,
+        "answer_relevancy": 0.6535623738768587,
+        "context_precision": 0.33333333331666665,
+        "context_recall": 0.4444444444444444
+      }
+    },
+    {
+      "cenario": "saudeconecta_v1",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.2836640211640212,
+        "answer_relevancy": 0.2715602749873372,
+        "context_precision": 0.22962962961433642,
+        "context_recall": 0.3680555555555556
+      }
+    }
+  ]
+}
