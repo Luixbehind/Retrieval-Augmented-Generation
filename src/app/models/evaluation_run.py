@@ -47,6 +47,4 @@ class EvaluationRun(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now())
 
-    __table_args__ = (
-        Index("idx_evaluation_runs_kb_id", "knowledge_base_id"),
-    )
+    __table_args__ = (Index("idx_evaluation_runs_kb_id", "knowledge_base_id"),)

@@ -31,7 +31,10 @@ def extract_document_text(file_bytes: bytes, file_name: str, mime_type: str | No
         pages = [page.extract_text() or "" for page in reader.pages]
         return "\n\n".join(pages).strip()
 
-    if extension == ".docx" or mime_type in {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"}:
+    if extension == ".docx" or mime_type in {
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/msword",
+    }:
         try:
             with zipfile.ZipFile(BytesIO(file_bytes)) as docx_zip:
                 content = docx_zip.read("word/document.xml")

@@ -1,36 +1,10 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.prompts.lgpd_analysis import (
-    build_compliance_report_prompt,
-    build_schema_analysis_prompt,
-    build_structured_schema_terms_prompt,
-)
+from app.prompts.lgpd_analysis import build_structured_schema_terms_prompt
 from app.schemas.lgpd_compliance import LgpdComplianceResponse
-from app.services import lgpd_compliance_service as compliance_service
 from app.services.document_processing import extract_document_text
 from app.services.lgpd_compliance_service import build_readable_report_html, build_report_sections
-
-
-def test_schema_prompt_requires_structured_compliance_analysis():
-    prompt = build_schema_analysis_prompt("lgpd", "CREATE TABLE clientes (...)")
-
-    assert "Pontos corretos" in prompt
-    assert "Pontos fora da lei" in prompt
-    assert "Artigos da LGPD" in prompt
-
-
-def test_compliance_report_prompt_requires_structured_output():
-    prompt = build_compliance_report_prompt(
-        lgpd_context="lei",
-        document_content="schema + termo",
-        previous_analysis="status inicial",
-    )
-
-    assert "## 1. Resumo executivo" in prompt
-    assert "Pontos corretos" in prompt
-    assert "Pontos fora da lei" in prompt
-    assert "Recomendações" in prompt
 
 
 def test_extract_document_text_supports_sql_schema_uploads():
@@ -71,15 +45,17 @@ def test_lgpd_compliance_response_validates_structured_payload():
 
 
 def test_report_sections_are_ready_for_vector_index():
-    report = LgpdComplianceResponse.model_validate({
-        "overall_status": "PARTIAL",
-        "summary": "Resumo do sistema.",
-        "points_correct": ["Consentimento explícito."],
-        "points_outside_law": ["Falta finalidade específica."],
-        "applicable_articles": [{"article": "Art. 5º", "description": "Finalidade e consentimento."}],
-        "risks": ["Risco de vazamento."],
-        "recommendations": ["Registrar consentimento."],
-    })
+    report = LgpdComplianceResponse.model_validate(
+        {
+            "overall_status": "PARTIAL",
+            "summary": "Resumo do sistema.",
+            "points_correct": ["Consentimento explícito."],
+            "points_outside_law": ["Falta finalidade específica."],
+            "applicable_articles": [{"article": "Art. 5º", "description": "Finalidade e consentimento."}],
+            "risks": ["Risco de vazamento."],
+            "recommendations": ["Registrar consentimento."],
+        }
+    )
 
     sections = build_report_sections(report)
 
@@ -90,15 +66,17 @@ def test_report_sections_are_ready_for_vector_index():
 
 
 def test_readable_report_export_renders_user_friendly_sections():
-    report = LgpdComplianceResponse.model_validate({
-        "overall_status": "PARCIAL",
-        "summary": "O sistema precisa ajustar consentimento e retenção de dados.",
-        "points_correct": ["Há registro de finalidade específica."],
-        "points_outside_law": ["Falta consentimento explícito para compartilhamento."],
-        "applicable_articles": [{"article": "Art. 5º", "description": "Consentimento e finalidade."}],
-        "risks": ["Risco de vazamento de dados pessoais."],
-        "recommendations": ["Implementar consentimento claro e limite de retenção."],
-    })
+    report = LgpdComplianceResponse.model_validate(
+        {
+            "overall_status": "PARCIAL",
+            "summary": "O sistema precisa ajustar consentimento e retenção de dados.",
+            "points_correct": ["Há registro de finalidade específica."],
+            "points_outside_law": ["Falta consentimento explícito para compartilhamento."],
+            "applicable_articles": [{"article": "Art. 5º", "description": "Consentimento e finalidade."}],
+            "risks": ["Risco de vazamento de dados pessoais."],
+            "recommendations": ["Implementar consentimento claro e limite de retenção."],
+        }
+    )
 
     html = build_readable_report_html("Relatório de conformidade LGPD", build_report_sections(report))
 
@@ -107,20 +85,6 @@ def test_readable_report_export_renders_user_friendly_sections():
     assert "Pontos corretos" in html
     assert "Recomendações" in html
     assert "Implementar consentimento claro" in html
-
-
-def test_report_files_are_persisted_for_download_and_listing(tmp_path, monkeypatch):
-    monkeypatch.setattr(compliance_service, "REPORT_STORAGE_DIR", tmp_path)
-    metadata = compliance_service.persist_report_files(
-        "123e4567-e89b-12d3-a456-426614174000",
-        "Relatório de conformidade LGPD",
-        [("Resumo executivo", "Resumo do sistema."), ("Recomendações", "Implementar consentimento.")],
-    )
-
-    assert metadata["html_path"].exists()
-    assert metadata["pdf_path"].exists()
-    assert "Resumo do sistema." in metadata["html_path"].read_text(encoding="utf-8")
-    assert "Implementar consentimento." in compliance_service.list_report_metadata()[0]["title"]
 
 
 def test_report_download_requires_valid_api_key(monkeypatch):

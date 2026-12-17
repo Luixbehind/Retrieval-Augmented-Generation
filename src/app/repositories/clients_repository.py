@@ -12,16 +12,20 @@ CLIENT_COLUMNS = "id, slug, name, db_name, created_at, updated_at, deleted_at"
 
 def create_client(db: Session, *, slug: str, name: str, db_name: str) -> dict[str, object] | None:
     try:
-        created = db.execute(
-            text(
-                f"""
+        created = (
+            db.execute(
+                text(
+                    f"""
                 INSERT INTO clients (slug, name, db_name)
                 VALUES (:slug, :name, :db_name)
                 RETURNING {CLIENT_COLUMNS}
                 """
-            ),
-            {"slug": slug, "name": name, "db_name": db_name},
-        ).mappings().one()
+                ),
+                {"slug": slug, "name": name, "db_name": db_name},
+            )
+            .mappings()
+            .one()
+        )
         db.commit()
         return dict(created)
     except IntegrityError:
@@ -30,46 +34,58 @@ def create_client(db: Session, *, slug: str, name: str, db_name: str) -> dict[st
 
 
 def list_clients(db: Session) -> list[dict[str, object]]:
-    rows = db.execute(
-        text(
-            f"""
+    rows = (
+        db.execute(
+            text(
+                f"""
             SELECT {CLIENT_COLUMNS}
             FROM clients
             WHERE deleted_at IS NULL
             ORDER BY created_at DESC, id DESC
             """
+            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
     return [dict(row) for row in rows]
 
 
 def get_client_by_id(db: Session, client_id: UUID) -> dict[str, object] | None:
-    row = db.execute(
-        text(
-            f"""
+    row = (
+        db.execute(
+            text(
+                f"""
             SELECT {CLIENT_COLUMNS}
             FROM clients
             WHERE id = :client_id
               AND deleted_at IS NULL
             """
-        ),
-        {"client_id": client_id},
-    ).mappings().first()
+            ),
+            {"client_id": client_id},
+        )
+        .mappings()
+        .first()
+    )
     return None if row is None else dict(row)
 
 
 def get_client_by_slug(db: Session, slug: str) -> dict[str, object] | None:
-    row = db.execute(
-        text(
-            f"""
+    row = (
+        db.execute(
+            text(
+                f"""
             SELECT {CLIENT_COLUMNS}
             FROM clients
             WHERE slug = :slug
               AND deleted_at IS NULL
             """
-        ),
-        {"slug": slug},
-    ).mappings().first()
+            ),
+            {"slug": slug},
+        )
+        .mappings()
+        .first()
+    )
     return None if row is None else dict(row)
 
 

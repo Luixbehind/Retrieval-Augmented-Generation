@@ -1,4 +1,5 @@
 """Schemas do módulo de chat/consulta RAG de uma knowledge base."""
+
 from __future__ import annotations
 
 from pydantic import BaseModel, Field

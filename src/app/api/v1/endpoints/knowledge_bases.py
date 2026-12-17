@@ -125,9 +125,7 @@ def publish_knowledge_base(
     published["golden_dataset_status"] = "PENDING"
     published["golden_dataset_error_message"] = None
 
-    background_tasks.add_task(
-        regenerate_golden_dataset_on_publish, database_url, knowledge_base_id=knowledge_base_id
-    )
+    background_tasks.add_task(regenerate_golden_dataset_on_publish, database_url, knowledge_base_id=knowledge_base_id)
 
     return KnowledgeBaseRead.model_validate(published)
 

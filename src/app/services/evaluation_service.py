@@ -1,4 +1,5 @@
 """Avaliação do pipeline RAG (retrieval + geração) com RAGAS, usando o Ollama local como LLM-judge."""
+
 from __future__ import annotations
 
 import asyncio
@@ -38,9 +39,7 @@ def start_evaluation_run(db: Session, *, knowledge_base_id: UUID) -> dict[str, o
     )
 
 
-def _retrieve_and_answer(
-    db: Session, *, knowledge_base_id: UUID, question: str
-) -> tuple[str | None, list[str], int]:
+def _retrieve_and_answer(db: Session, *, knowledge_base_id: UUID, question: str) -> tuple[str | None, list[str], int]:
     started_at = time.perf_counter()
     embedding = request_embedding(question)
     normalized_embedding = normalize_embedding(embedding)
@@ -90,9 +89,7 @@ def _run_ragas(rows: list[dict[str, object]]) -> list[dict[str, float | None]]:
             judge_llm = ChatOllama(
                 model=settings.ragas_judge_model or settings.llm_model, base_url=settings.ollama_base_url
             )
-            judge_embeddings = OllamaEmbeddings(
-                model=settings.embedding_model, base_url=settings.ollama_base_url
-            )
+            judge_embeddings = OllamaEmbeddings(model=settings.embedding_model, base_url=settings.ollama_base_url)
 
             dataset = EvaluationDataset.from_list(
                 [
@@ -127,7 +124,9 @@ def _run_ragas(rows: list[dict[str, object]]) -> list[dict[str, float | None]]:
         row_scores: dict[str, float | None] = {}
         for metric_name in RAGAS_METRIC_NAMES:
             value = score_row.get(metric_name)
-            row_scores[metric_name] = None if value is None or (isinstance(value, float) and math.isnan(value)) else float(value)
+            row_scores[metric_name] = (
+                None if value is None or (isinstance(value, float) and math.isnan(value)) else float(value)
+            )
         per_row_scores.append(row_scores)
     return per_row_scores
 

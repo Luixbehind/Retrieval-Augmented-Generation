@@ -34,7 +34,7 @@ from app.services.lgpd_compliance_service import (
     get_report_sections_by_id,
     run_lgpd_compliance_analysis,
     start_lgpd_compliance_analysis,
-    _slugify_report_name,
+    slugify_report_name,
 )
 
 router = APIRouter(prefix="/lgpd-compliance", tags=["lgpd-compliance"])
@@ -241,9 +241,7 @@ async def get_latest_compliance_report(
 
     document = get_latest_report_for_knowledge_base(db, knowledge_base_id=knowledge_base_id)
     if document is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="No report found for this knowledge base"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No report found for this knowledge base")
     return _legal_document_to_status_response(document)
 
 
@@ -311,7 +309,7 @@ async def download_report(
         media_type = "application/pdf"
         extension = "pdf"
 
-    file_name = f"{_slugify_report_name(title)}.{extension}"
+    file_name = f"{slugify_report_name(title)}.{extension}"
     return StreamingResponse(
         iter([payload]),
         media_type=media_type,

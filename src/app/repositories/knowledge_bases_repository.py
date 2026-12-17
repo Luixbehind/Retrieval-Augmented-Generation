@@ -22,20 +22,24 @@ def create_knowledge_base(
     kb_type: str | None,
 ) -> dict[str, object]:
     try:
-        created = db.execute(
-            text(
-                f"""
+        created = (
+            db.execute(
+                text(
+                    f"""
                 INSERT INTO knowledge_bases (name, description, type)
                 VALUES (:name, :description, :kb_type)
                 RETURNING {KB_COLUMNS}
                 """
-            ),
-            {
-                "name": name,
-                "description": description,
-                "kb_type": kb_type,
-            },
-        ).mappings().one()
+                ),
+                {
+                    "name": name,
+                    "description": description,
+                    "kb_type": kb_type,
+                },
+            )
+            .mappings()
+            .one()
+        )
 
         db.commit()
         return dict(created)
@@ -60,24 +64,27 @@ def update_knowledge_base(
         filtered["config"] = json.dumps(filtered["config"])
 
     set_parts = [
-        f"{field} = CAST(:{field} AS json)" if field == "config" else f"{field} = :{field}"
-        for field in filtered
+        f"{field} = CAST(:{field} AS json)" if field == "config" else f"{field} = :{field}" for field in filtered
     ]
     params = {**filtered, "knowledge_base_id": knowledge_base_id}
 
     try:
-        updated = db.execute(
-            text(
-                f"""
+        updated = (
+            db.execute(
+                text(
+                    f"""
                 UPDATE knowledge_bases
                 SET {", ".join(set_parts)}
                 WHERE id = :knowledge_base_id
                   AND deleted_at IS NULL
                 RETURNING {KB_COLUMNS}
                 """
-            ),
-            params,
-        ).mappings().first()
+                ),
+                params,
+            )
+            .mappings()
+            .first()
+        )
 
         if updated is None:
             db.rollback()
@@ -91,17 +98,21 @@ def update_knowledge_base(
 
 
 def get_knowledge_base_by_id(db: Session, knowledge_base_id: UUID) -> dict[str, object] | None:
-    row = db.execute(
-        text(
-            f"""
+    row = (
+        db.execute(
+            text(
+                f"""
             SELECT {KB_COLUMNS}
             FROM knowledge_bases
             WHERE id = :knowledge_base_id
               AND deleted_at IS NULL
             """
-        ),
-        {"knowledge_base_id": knowledge_base_id},
-    ).mappings().first()
+            ),
+            {"knowledge_base_id": knowledge_base_id},
+        )
+        .mappings()
+        .first()
+    )
     return None if row is None else dict(row)
 
 
@@ -164,16 +175,20 @@ def mark_golden_dataset_failed(db: Session, *, knowledge_base_id: UUID, error_me
 
 
 def list_knowledge_bases(db: Session) -> list[dict[str, object]]:
-    rows = db.execute(
-        text(
-            f"""
+    rows = (
+        db.execute(
+            text(
+                f"""
             SELECT {KB_COLUMNS}
             FROM knowledge_bases
             WHERE deleted_at IS NULL
             ORDER BY created_at DESC, id DESC
             """
+            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
     return [dict(row) for row in rows]
 
 
@@ -201,16 +216,20 @@ def publish_knowledge_base(db: Session, *, knowledge_base_id: UUID) -> dict[str,
     descartando (soft delete) o conteúdo PUBLISHED anterior.
     """
     try:
-        kb = db.execute(
-            text(
-                f"""
+        kb = (
+            db.execute(
+                text(
+                    f"""
                 SELECT {KB_COLUMNS}
                 FROM knowledge_bases
                 WHERE id = :knowledge_base_id AND deleted_at IS NULL
                 """
-            ),
-            {"knowledge_base_id": knowledge_base_id},
-        ).mappings().first()
+                ),
+                {"knowledge_base_id": knowledge_base_id},
+            )
+            .mappings()
+            .first()
+        )
 
         if kb is None:
             db.rollback()
@@ -269,17 +288,21 @@ def publish_knowledge_base(db: Session, *, knowledge_base_id: UUID) -> dict[str,
             {"knowledge_base_id": knowledge_base_id},
         )
 
-        updated = db.execute(
-            text(
-                f"""
+        updated = (
+            db.execute(
+                text(
+                    f"""
                 UPDATE knowledge_bases
                 SET status = 'PUBLISHED'
                 WHERE id = :knowledge_base_id
                 RETURNING {KB_COLUMNS}
                 """
-            ),
-            {"knowledge_base_id": knowledge_base_id},
-        ).mappings().one()
+                ),
+                {"knowledge_base_id": knowledge_base_id},
+            )
+            .mappings()
+            .one()
+        )
 
         db.commit()
         return dict(updated)

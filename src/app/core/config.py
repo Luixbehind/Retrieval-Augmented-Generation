@@ -6,7 +6,6 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     # Backward compatibility: if set, this value has priority (used by manual/local Alembic runs).
     database_url: str | None = None
-    supabase_db_url: str | None = None
 
     postgres_host: str = "localhost"
     postgres_port: int = 5433
@@ -22,7 +21,6 @@ class Settings(BaseSettings):
     # de produção — mas usar um modelo diferente evita o viés do modelo se autoavaliar.
     ragas_judge_model: str | None = None
     report_download_api_key: str | None = None
-    report_storage_dir: str = "data/reports"
     host: str = "0.0.0.0"
     port: int = 8000
     reload: bool = True
@@ -37,10 +35,7 @@ class Settings(BaseSettings):
         if self.database_url:
             return self.database_url
 
-        if self.supabase_db_url:
-            return self.supabase_db_url
-
-        raise ValueError("Defina DATABASE_URL ou SUPABASE_DB_URL com uma conexão PostgreSQL válida.")
+        raise ValueError("Defina DATABASE_URL com uma conexão PostgreSQL válida.")
 
     def build_database_url(self, db_name: str) -> str:
         return (

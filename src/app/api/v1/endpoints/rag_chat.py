@@ -4,6 +4,7 @@ Endpoint dedicado e independente de publicação: a base nunca precisa estar PUB
 testada aqui. A resposta do rascunho (EDIT) é sempre gerada; a versão publicada (PUBLISHED) só
 entra na resposta quando já existir, para comparação lado a lado.
 """
+
 from __future__ import annotations
 
 import time
