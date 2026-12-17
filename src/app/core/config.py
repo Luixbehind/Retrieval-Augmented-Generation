@@ -17,6 +17,16 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://ollama:11434"
     llm_model: str = "mistral"
     embedding_model: str = "bge-m3"
+    # Contexto do modelo enviado em toda chamada /api/generate (options.num_ctx). Sem ele o Ollama usa o
+    # padrão (4–8 mil tokens) e trunca prompts maiores em silêncio. 16.384 cabe na VRAM de 8 GB com o
+    # mistral Q4 (feature 003).
+    llm_num_ctx: int = 16384
+    # Teto da resposta da análise (num_predict) e reserva no orçamento: maior resposta medida na
+    # avaliação da 003 foi 1.667 tokens; 3.072 dá folga (decisão do usuário: ajustar pelo medido).
+    llm_answer_reserve_tokens: int = 3072
+    # Recuperação de trechos da LGPD na análise: melhores por parte da entrada e teto total.
+    lgpd_provisions_per_part: int = 3
+    lgpd_max_provisions: int = 60
     # Modelo usado como LLM-judge nas avaliações RAGAS. Se não definido, cai no mesmo llm_model
     # de produção — mas usar um modelo diferente evita o viés do modelo se autoavaliar.
     ragas_judge_model: str | None = None

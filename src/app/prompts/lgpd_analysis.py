@@ -10,7 +10,8 @@ Você é um especialista em LGPD, segurança da informação e arquitetura de da
 
 Sua tarefa é comparar um SCHEMA DE BANCO DE DADOS e um TERMO DE COMPROMISSO com a Lei Geral de Proteção de Dados (LGPD).
 
-===== LEI =====
+===== TRECHOS DA LGPD (recuperados para esta análise) =====
+Cada trecho começa com sua referência entre colchetes, ex.: [Art. 7º, V].
 {lgpd_context}
 
 ===== SCHEMA =====
@@ -40,7 +41,7 @@ Critérios:
 - Identifique dados pessoais e finalidades do processamento.
 - Compare com os artigos da LGPD e os princípios da lei.
 - Destaque pontos que atendem ao requisito e pontos que violam ou deixam brechas.
-- Liste artigos relevantes da LGPD, com explicações curtas.
+- Liste artigos relevantes da LGPD, com explicações curtas, citando SOMENTE artigos presentes nos trechos acima, no formato "Art. Nº" ou "Art. Nº, inciso" (ex.: "Art. 7º, V"). Não cite artigos que não aparecem nos trechos.
 - Indique riscos corretos e ações prioritárias.
 - Se não houver informações suficientes, sinalize isso de forma objetiva.
 - Todos os valores textuais do JSON (summary, points_correct, points_outside_law, description, risks, recommendations) devem estar em português do Brasil (pt-BR), independentemente do idioma do schema ou do termo analisado.

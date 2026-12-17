@@ -8,6 +8,22 @@ from pydantic import BaseModel, ConfigDict, Field
 class ApplicableArticle(BaseModel):
     article: str
     description: str
+    fundamentos: list[str] = Field(
+        default_factory=list,
+        description="Referências dos trechos da LGPD recuperados na análise que fundamentam o artigo "
+        "(ex.: 'Art. 7º, V'). Vazio em relatórios anteriores à feature 003.",
+    )
+
+
+class CitacaoDescartada(BaseModel):
+    """Artigo citado pelo modelo e removido de `applicable_articles` na validação."""
+
+    article: str
+    description: str
+    motivo: Literal["inexistente", "nao_recuperado"] = Field(
+        description="`inexistente`: não é artigo vigente da LGPD; `nao_recuperado`: existe, mas nenhum trecho "
+        "dele foi recuperado para a análise."
+    )
 
 
 class LgpdComplianceResponse(BaseModel):
@@ -20,6 +36,10 @@ class LgpdComplianceResponse(BaseModel):
     applicable_articles: list[ApplicableArticle]
     risks: list[str]
     recommendations: list[str]
+    citacoes_descartadas: list[CitacaoDescartada] = Field(
+        default_factory=list,
+        description="Citações de artigos removidas na validação. Vazio em relatórios anteriores à feature 003.",
+    )
     report_id: str | None = Field(default=None, description="Identificador do relatório persistido para download.")
 
 

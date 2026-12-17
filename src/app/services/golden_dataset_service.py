@@ -55,7 +55,9 @@ def _load_published_report_context(db: Session, *, knowledge_base_id: UUID) -> s
         .scalars()
         .all()
     )
-    context = "\n\n".join(f"[{row.article or 'Trecho'}] {row.content}" for row in chunk_rows if row.content)
+    context = "\n\n".join(
+        f"[{row.article or row.section or 'Trecho'}] {row.content}" for row in chunk_rows if row.content
+    )
     if not context.strip():
         raise NoPublishedReportError("Published compliance report has no content to generate a golden dataset from")
     return context

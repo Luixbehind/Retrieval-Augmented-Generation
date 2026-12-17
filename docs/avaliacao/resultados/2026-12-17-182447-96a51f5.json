@@ -1,0 +1,92 @@
+{
+  "executado_em": "2026-12-17T18:24:47.896908Z",
+  "commit": "96a51f5",
+  "config": {
+    "llm_model": "mistral",
+    "embedding_model": "bge-m3",
+    "judge_model": "qwen2.5:7b-instruct",
+    "top_k": 10,
+    "similarity_threshold": 0.1,
+    "hybrid_weight_bm25": 0.7,
+    "hybrid_weight_vector": 0.3
+  },
+  "cenarios": [
+    {
+      "cenario": "saudeconecta_v2",
+      "status": "ok",
+      "erro": null,
+      "recall": 0.07692307692307693,
+      "recall_por_severidade": {
+        "alta": 0.125,
+        "media": 0.0
+      },
+      "precisao_artigos": 0.75,
+      "encontrados": [
+        "V08"
+      ],
+      "nao_encontrados": [
+        "V01",
+        "V02",
+        "V03",
+        "V04",
+        "V05",
+        "V06",
+        "V07",
+        "V09",
+        "V11",
+        "V12",
+        "V13"
+      ],
+      "revisao": [
+        {
+          "violation_id": "V10",
+          "motivo": "sem_artigo",
+          "achado": "Não se obriga a comunicar incidentes de segurança a autoridade nacional"
+        }
+      ],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.27763122294372294,
+        "answer_relevancy": 0.40875891289590904,
+        "context_precision": 0.09027777777135416,
+        "context_recall": 0.3541666666666667
+      }
+    },
+    {
+      "cenario": "controle_conforme",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": 1,
+      "ragas": {
+        "faithfulness": 0.5,
+        "answer_relevancy": 0.0,
+        "context_precision": 0.2268518518442901,
+        "context_recall": 0.5555555555555555
+      }
+    },
+    {
+      "cenario": "saudeconecta_v1",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.15416666666666667,
+        "answer_relevancy": 0.3821947511871364,
+        "context_precision": 0.46460222975507426,
+        "context_recall": 0.4930555555555556
+      }
+    }
+  ]
+}
