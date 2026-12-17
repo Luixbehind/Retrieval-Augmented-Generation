@@ -62,16 +62,26 @@ def decode_with_best_effort(raw_bytes: bytes, encodings: list[str | None]) -> st
     return best_text
 
 
+# Mojibake de UTF-8 lido como latin-1: "Ã" ou "Â" seguidos de um caractere da faixa 0x80–0xBF
+# ("Ã§" = "ç", "Ã£" = "ã", "Â º" = "º"). "Ã" sozinho é legítimo em maiúsculas ("PROTEÇÃO").
+_MOJIBAKE = re.compile("[ÃÂ][\u0080-\u00bf]")
+
+
 def try_mojibake_repair(text: str) -> str:
+    """Desfaz mojibake só quando a reconversão é exata. Nunca descarta caracteres: um texto correto
+    com acentos não é UTF-8 válido ao ser reconvertido e volta intacto (bug corrigido na feature 003,
+    que apagava todos os acentos do texto da LGPD)."""
+    if not _MOJIBAKE.search(text):
+        return text
     try:
-        return text.encode("latin-1", errors="ignore").decode("utf-8", errors="ignore")
+        return text.encode("latin-1").decode("utf-8")
     except UnicodeError:
         return text
 
 
 def score_decoding_quality(text: str) -> int:
-    # Penaliza padrões comuns de mojibake e caracteres de substituição.
-    return text.count("�") * 10 + text.count("Ã") * 4 + text.count("Â") * 3 + text.count("Ð") * 2
+    # Penaliza caracteres de substituição e sequências típicas de mojibake.
+    return text.count("\ufffd") * 10 + len(_MOJIBAKE.findall(text)) * 4
 
 
 def detect_html_encoding(raw_bytes: bytes) -> str | None:
