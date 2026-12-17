@@ -16,57 +16,7 @@ from typing import Any
 from app.evaluation.scenario import Gabarito, ItemGabarito, Severidade
 from app.schemas.lgpd_compliance import LgpdComplianceResponse
 
-Article = tuple[int, str | None]
-
-# "Art. 7º, I", "art. 7, inciso i", "artigo 46", "Art. 18, incisos I e II", "Arts. 15 e 16".
-# Inciso solto (sem a palavra "inciso") só em romano maiúsculo: evita ler "c/c" ou "e" como inciso.
-_ROMAN_CS = r"(?-i:([IVXLC]+))\b"
-_ROMAN_CI = r"([IVXLC]+)\b"
-_INCISO = rf"(?:\s*,\s*incisos?\s+{_ROMAN_CI}|\s*,\s*{_ROMAN_CS}|\s+incisos?\s+{_ROMAN_CI})"
-_ARTICLE = re.compile(rf"\bart(?:igo)?s?\b\.?\s*(\d+)[º°o]?{_INCISO}?", re.IGNORECASE)
-_SEPARATOR = r"\s*(?:,\s*e\b|,|\be\b)\s*"
-# Número que não é artigo: seguido de unidade, data ou valor ("5 anos", "15 de março", "50 mil reais").
-_NOT_ARTICLE = r"(?!\s*\d)(?!\s*(?:%|anos?\b|dias?\b|horas?\b|meses\b|m[eê]s\b|semanas?\b|de\b|mil\b|reais\b))"
-# Continuação de lista: outro artigo ("Arts. 15, 16, e 18", "Art. 7º, I e 11") ou outro inciso do
-# mesmo artigo ("Art. 5º, II e XII", "Art. 18, incisos I e II").
-_CONTINUATION_ARTICLE = re.compile(rf"{_SEPARATOR}(\d+)[º°o]?{_NOT_ARTICLE}{_INCISO}?", re.IGNORECASE)
-_CONTINUATION_INCISO = re.compile(rf"{_SEPARATOR}{_ROMAN_CS}", re.IGNORECASE)
-
-LGPD_ARTICLES = 65  # números de uma lista fora de 1–65 não são artigos da LGPD (ex.: "Art. 18 e 2019")
-
-
-def _inciso(*groups: str | None) -> str | None:
-    value = next((g for g in groups if g), None)
-    return value.upper() if value else None
-
-
-def normalize_article(raw: str) -> Article | None:
-    """Forma canônica (número, inciso) do primeiro artigo citado em `raw`, ou None."""
-    match = _ARTICLE.search(raw)
-    if match is None:
-        return None
-    return int(match.group(1)), _inciso(*match.groups()[1:])
-
-
-def extract_articles(text: str) -> set[Article]:
-    """Todos os artigos citados num texto livre, incluindo listas como "Arts. 15 e 16"."""
-    articles: set[Article] = set()
-    for match in _ARTICLE.finditer(text):
-        number = int(match.group(1))
-        articles.add((number, _inciso(*match.groups()[1:])))
-        position = match.end()
-        while True:
-            if inciso := _CONTINUATION_INCISO.match(text, position):
-                articles.add((number, _inciso(inciso.group(1))))
-                position = inciso.end()
-                continue
-            article = _CONTINUATION_ARTICLE.match(text, position)
-            if article is None or not 1 <= int(article.group(1)) <= LGPD_ARTICLES:
-                break
-            number = int(article.group(1))
-            articles.add((number, _inciso(*article.groups()[1:])))
-            position = article.end()
-    return articles
+from app.legal.articles import Article, extract_articles, normalize_article  # noqa: F401 - reexportados
 
 
 def _article_satisfies(cited: Article, expected: Article) -> bool:
