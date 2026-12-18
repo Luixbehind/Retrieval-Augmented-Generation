@@ -1,0 +1,91 @@
+{
+  "executado_em": "2026-12-18T11:47:13.993988Z",
+  "commit": "10fac83",
+  "config": {
+    "llm_model": "mistral",
+    "embedding_model": "bge-m3",
+    "judge_model": "qwen2.5:7b-instruct",
+    "similarity_threshold": 0.1,
+    "candidates_per_part": 50,
+    "rerank_enabled": false,
+    "top_k": 10
+  },
+  "cenarios": [
+    {
+      "cenario": "saudeconecta_v2",
+      "status": "ok",
+      "erro": null,
+      "recall": 0.0,
+      "recall_por_severidade": {
+        "alta": 0.0,
+        "media": 0.0
+      },
+      "precisao_artigos": 0.875,
+      "encontrados": [],
+      "nao_encontrados": [
+        "V01",
+        "V02",
+        "V03",
+        "V04",
+        "V05",
+        "V06",
+        "V07",
+        "V08",
+        "V09",
+        "V11",
+        "V12",
+        "V13"
+      ],
+      "revisao": [
+        {
+          "violation_id": "V10",
+          "motivo": "sem_artigo",
+          "achado": "A Controladora não se obriga a comunicar a autoridade nacional nem os titulares afetados em caso de incidente de segurança, este comportamento não é compatível com a Lei."
+        }
+      ],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.25032129329004327,
+        "answer_relevancy": 0.4369979279745825,
+        "context_precision": 0.13392857141752232,
+        "context_recall": 0.1875
+      }
+    },
+    {
+      "cenario": "controle_conforme",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": 1,
+      "ragas": {
+        "faithfulness": 0.05555555555555555,
+        "answer_relevancy": 0.6790132152146091,
+        "context_precision": 0.3194444444391204,
+        "context_recall": 0.5555555555555555
+      }
+    },
+    {
+      "cenario": "saudeconecta_v1",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.13869047619047617,
+        "answer_relevancy": 0.2890935822230228,
+        "context_precision": 0.25914682538393014,
+        "context_recall": 0.5972222222222222
+      }
+    }
+  ]
+}

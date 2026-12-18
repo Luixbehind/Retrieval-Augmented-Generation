@@ -7,11 +7,10 @@ ar; não roda no CI. Por privacidade, o terminal mostra só métricas e ids — 
 from __future__ import annotations
 
 import argparse
-import inspect
 import json
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TextIO
@@ -64,14 +63,9 @@ def _targets(names: list[str], golden_v1: bool) -> list[Target]:
 
 
 def _retrieval_config() -> dict[str, Any]:
-    """Parâmetros que a avaliação RAGAS realmente usa (padrões de RetrievalService.retrieve_lgpd)."""
-    params = inspect.signature(retrieval_service.RetrievalService.retrieve_lgpd).parameters
-    return {
-        "top_k": params["top_k"].default,
-        "similarity_threshold": params["similarity_threshold"].default,
-        "hybrid_weight_bm25": params["hybrid_weight_bm25"].default,
-        "hybrid_weight_vector": params["hybrid_weight_vector"].default,
-    }
+    """Parâmetros da busca que a avaliação RAGAS usa: as bases criadas por este comando têm o `config` padrão,
+    lido pela busca como `retrieval_params(None)` (specs/004-rag-busca-hibrida)."""
+    return asdict(retrieval_service.retrieval_params(None))
 
 
 def _empty_result(name: str) -> dict[str, Any]:

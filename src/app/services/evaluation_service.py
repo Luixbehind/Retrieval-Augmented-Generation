@@ -7,11 +7,12 @@ import math
 import time
 from uuid import UUID
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 from app.models.content_environment import ContentEnvironmentEnum
+from app.models.knowledge_base import KnowledgeBase
 from app.repositories.evaluations_repository import (
     create_evaluation_result,
     create_evaluation_run,
@@ -22,7 +23,7 @@ from app.repositories.evaluations_repository import (
 )
 from app.services.answer_generation import generate_report_answer
 from app.services.document_processing import normalize_embedding, request_embedding
-from app.services.retrieval_service import DEFAULT_SIMILARITY_THRESHOLD, RetrievalService
+from app.services.retrieval_service import RetrievalService, retrieval_params
 
 RAGAS_METRIC_NAMES = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
 
@@ -43,23 +44,16 @@ def _retrieve_and_answer(db: Session, *, knowledge_base_id: UUID, question: str)
     started_at = time.perf_counter()
     embedding = request_embedding(question)
     normalized_embedding = normalize_embedding(embedding)
-    retrieval_service = RetrievalService(db)
-
-    # Loop próprio em vez de asyncio.run: depois que o ragas é importado, o nest_asyncio troca asyncio.run
-    # por uma versão que exige um loop corrente na thread, e a 2ª avaliação no processo falhava (FR-015 da 002).
-    loop = asyncio.new_event_loop()
-    try:
-        results = loop.run_until_complete(
-            retrieval_service.retrieve_lgpd(
-                normalized_embedding,
-                question,
-                similarity_threshold=DEFAULT_SIMILARITY_THRESHOLD,
-                environment=ContentEnvironmentEnum.PUBLISHED,
-                knowledge_base_id=knowledge_base_id,
-            )
-        )
-    finally:
-        loop.close()
+    # Mesma busca e mesma configuração da base que o chat (specs/004-rag-busca-hibrida, FR-010). A busca é
+    # síncrona: roda direto nesta thread de fundo, sem event loop.
+    config = db.execute(select(KnowledgeBase.config).where(KnowledgeBase.id == knowledge_base_id)).scalar()
+    results = RetrievalService(db).retrieve(
+        normalized_embedding,
+        question,
+        environment=ContentEnvironmentEnum.PUBLISHED,
+        knowledge_base_id=knowledge_base_id,
+        params=retrieval_params(config),
+    )
     answer = generate_report_answer(question, results)
     latency_ms = int((time.perf_counter() - started_at) * 1000)
     contexts = [item["content"] for item in results if item.get("content")]

@@ -51,6 +51,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -62,6 +63,7 @@ import type {
   KnowledgeBaseStatus,
   LgpdComplianceResponse,
   RagChatResponse,
+  RetrievalOrigin,
   RetrievedChunk,
 } from "@/types/api"
 
@@ -620,7 +622,13 @@ function ChatTurnView({ turn, pending }: { turn: ChatTurn; pending: boolean }) {
   )
 }
 
-function ResultColumn({
+const retrievalOriginLabel: Record<RetrievalOrigin, string> = {
+  lexica: "léxica",
+  vetorial: "vetorial",
+  ambas: "ambas",
+}
+
+export function ResultColumn({
   title,
   chunks,
   answer,
@@ -667,9 +675,21 @@ function ResultColumn({
           <div key={chunk.id} className="rounded-lg border border-border bg-background/40 p-2.5">
             <div className="mb-1 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground">{chunk.title ?? chunk.article ?? "Trecho"}</span>
-              <Badge variant={accent} title="Score de similaridade deste trecho">
-                {formatScore(chunk.score)}
-              </Badge>
+              <div className="flex items-center gap-1">
+                {chunk.origem && (
+                  <Badge variant="muted" title="Parte da busca híbrida que encontrou este trecho">
+                    {retrievalOriginLabel[chunk.origem]}
+                  </Badge>
+                )}
+                {chunk.fusion_score != null && (
+                  <span className="text-[11px] text-muted" title="Score da fusão por posição (RRF)">
+                    fusão {chunk.fusion_score.toFixed(4)}
+                  </span>
+                )}
+                <Badge variant={accent} title="Similaridade de cosseno entre a pergunta e este trecho">
+                  {formatScore(chunk.score)}
+                </Badge>
+              </div>
             </div>
             <p className="line-clamp-3 text-xs text-muted">{chunk.content ?? chunk.summary}</p>
           </div>
@@ -678,24 +698,29 @@ function ResultColumn({
   )
 }
 
-function ConfigTab({ kb, onSaved }: { kb: KnowledgeBase; onSaved: () => void }) {
+export function ConfigTab({ kb, onSaved }: { kb: KnowledgeBase; onSaved: () => void }) {
   const [topK, setTopK] = React.useState(kb.config.top_k)
-  const [bm25, setBm25] = React.useState(kb.config.hybrid_weight_bm25)
-  const [vector, setVector] = React.useState(kb.config.hybrid_weight_vector)
   const [similarityThreshold, setSimilarityThreshold] = React.useState(kb.config.similarity_threshold)
   const [goldenDatasetSize, setGoldenDatasetSize] = React.useState(kb.config.golden_dataset_size)
+  const [rerankEnabled, setRerankEnabled] = React.useState(kb.config.rerank_enabled ?? false)
 
   const mutation = useMutation({
-    mutationFn: () =>
-      updateKnowledgeBase(kb.id, {
+    mutationFn: () => {
+      // O PATCH substitui o config inteiro: mantém as chaves que esta tela não edita (ex.: candidates_per_part)
+      // e deixa de enviar os pesos obsoletos da busca antiga.
+      const rest = { ...kb.config }
+      delete rest.hybrid_weight_bm25
+      delete rest.hybrid_weight_vector
+      return updateKnowledgeBase(kb.id, {
         config: {
+          ...rest,
           top_k: topK,
-          hybrid_weight_bm25: bm25,
-          hybrid_weight_vector: vector,
           similarity_threshold: similarityThreshold,
           golden_dataset_size: goldenDatasetSize,
+          rerank_enabled: rerankEnabled,
         },
-      }),
+      })
+    },
     onSuccess: () => {
       toast.success("Configuração atualizada")
       onSaved()
@@ -706,8 +731,11 @@ function ConfigTab({ kb, onSaved }: { kb: KnowledgeBase; onSaved: () => void }) 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Pesos de retrieval híbrido</CardTitle>
-        <CardDescription>Ajusta como os resultados da LGPD são combinados na busca.</CardDescription>
+        <CardTitle>Busca híbrida</CardTitle>
+        <CardDescription>
+          A busca combina, por posição no ranking, os trechos achados por palavra (léxica) e por significado
+          (vetorial).
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -722,14 +750,6 @@ function ConfigTab({ kb, onSaved }: { kb: KnowledgeBase; onSaved: () => void }) 
             <Input type="number" min={1} value={topK} onChange={(e) => setTopK(Number(e.target.value))} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label>Peso BM25 (0-1)</Label>
-            <Input type="number" step={0.1} min={0} max={1} value={bm25} onChange={(e) => setBm25(Number(e.target.value))} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label>Peso vetorial (0-1)</Label>
-            <Input type="number" step={0.1} min={0} max={1} value={vector} onChange={(e) => setVector(Number(e.target.value))} />
-          </div>
-          <div className="flex flex-col gap-2">
             <Label>Limiar mínimo de similaridade (0-1)</Label>
             <Input
               type="number"
@@ -740,9 +760,20 @@ function ConfigTab({ kb, onSaved }: { kb: KnowledgeBase; onSaved: () => void }) 
               onChange={(e) => setSimilarityThreshold(Number(e.target.value))}
             />
             <p className="text-xs text-muted">
-              Score mínimo de similaridade de cosseno para um trecho aparecer na Consulta RAG. Modelos como o
+              Similaridade de cosseno mínima para um trecho achado só pela busca vetorial aparecer na Consulta RAG;
+              trechos achados pela busca léxica aparecem mesmo abaixo dela. Modelos como o
               bge-m3 tendem a gerar scores baixos mesmo para trechos relevantes — valores entre 0.1 e 0.3
               costumam funcionar melhor que 0.5+.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <Switch id="rerank-enabled" checked={rerankEnabled} onCheckedChange={setRerankEnabled} />
+              <Label htmlFor="rerank-enabled">Reranking (LLM)</Label>
+            </div>
+            <p className="text-xs text-muted">
+              Reordena os 20 primeiros trechos com o modelo local antes de mostrar os 10 melhores. Melhora a ordem,
+              mas deixa cada consulta alguns segundos mais lenta. Se o modelo falhar, vale a ordem da busca.
             </p>
           </div>
           <div className="flex flex-col gap-2">

@@ -161,7 +161,7 @@ function KnowledgeBasesContent() {
   )
 }
 
-function KnowledgeBaseCard({
+export function KnowledgeBaseCard({
   kb,
   onPublish,
   onDelete,
@@ -190,12 +190,12 @@ function KnowledgeBaseCard({
             <p className="font-semibold text-foreground">{kb.config.top_k}</p>
           </div>
           <div>
-            <p className="text-muted">BM25</p>
-            <p className="font-semibold text-foreground">{kb.config.hybrid_weight_bm25}</p>
+            <p className="text-muted">Limiar</p>
+            <p className="font-semibold text-foreground">{kb.config.similarity_threshold}</p>
           </div>
           <div>
-            <p className="text-muted">Vetorial</p>
-            <p className="font-semibold text-foreground">{kb.config.hybrid_weight_vector}</p>
+            <p className="text-muted">Reranking</p>
+            <p className="font-semibold text-foreground">{kb.config.rerank_enabled ? "ligado" : "desligado"}</p>
           </div>
         </div>
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -14,8 +16,24 @@ class RetrievedChunk(BaseModel):
     summary: str | None = Field(default=None, description="Document summary (Cliente)")
     article: str | None = Field(default=None, description="Article reference (LGPD)")
     section: str | None = Field(default=None, description="Section reference (LGPD)")
-    score: float = Field(description="Relevance score")
+    score: float = Field(
+        description=(
+            "Similaridade de cosseno (0 a 1) entre a pergunta e o trecho. Vem também nos trechos achados só pela "
+            "busca léxica, que podem ficar abaixo do similarity_threshold. A ordem da lista é a da fusão "
+            "(ou do reranker), não a deste campo."
+        )
+    )
     source: str = Field(description="Source: LGPD or Cliente")
+    fusion_score: float | None = Field(
+        default=None,
+        description=(
+            "Score da combinação por posição das buscas léxica e vetorial (Reciprocal Rank Fusion, k=60). "
+            "Só é comparável dentro da mesma resposta."
+        ),
+    )
+    origem: Literal["lexica", "vetorial", "ambas"] | None = Field(
+        default=None, description="Parte da busca híbrida que encontrou o trecho: lexica, vetorial ou ambas."
+    )
 
 
 class RagChatRequest(BaseModel):
@@ -33,7 +51,10 @@ class RagChatResponse(BaseModel):
     quando existir uma versão publicada, também traz o resultado da PUBLISHED para comparação."""
 
     similarity_threshold: float = Field(
-        description="Score mínimo de similaridade de cosseno usado para filtrar os trechos retornados."
+        description=(
+            "Similaridade de cosseno mínima: descarta só trechos achados apenas pela busca vetorial; trechos achados "
+            "pela busca léxica permanecem mesmo abaixo dele."
+        )
     )
     latency_ms: int = Field(description="Tempo total de processamento da consulta, em milissegundos.")
     edited: list[RetrievedChunk] = Field(description="Trechos recuperados do conteúdo em edição (EDIT)")

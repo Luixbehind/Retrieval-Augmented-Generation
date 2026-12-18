@@ -225,7 +225,8 @@ def test_config_registrada_sem_valores_inventados(tmp_path: Path) -> None:
     config = json.loads(arquivos[0].read_text(encoding="utf-8"))["config"]
     assert config["judge_model"] == "qwen2.5:7b-instruct"
     assert config["embedding_model"] == "bge-m3"
-    assert set(config) >= {"llm_model", "hybrid_weight_bm25", "hybrid_weight_vector", "top_k", "similarity_threshold"}
+    assert set(config) >= {"llm_model", "top_k", "similarity_threshold", "candidates_per_part", "rerank_enabled"}
+    assert "hybrid_weight_bm25" not in config and "hybrid_weight_vector" not in config  # obsoletas (004, FR-010)
 
 
 def test_terminal_nao_mostra_texto_dos_achados(tmp_path: Path) -> None:
