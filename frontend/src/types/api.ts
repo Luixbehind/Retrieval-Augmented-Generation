@@ -19,10 +19,14 @@ export type GoldenDatasetStatus = "IDLE" | "PENDING" | "COMPLETED" | "FAILED"
 
 export interface KnowledgeBaseConfig {
   top_k: number
-  hybrid_weight_bm25: number
-  hybrid_weight_vector: number
+  /** Obsoleta desde a busca por posição (feature 004): aceita e ignorada pela API. */
+  hybrid_weight_bm25?: number
+  /** Obsoleta desde a busca por posição (feature 004): aceita e ignorada pela API. */
+  hybrid_weight_vector?: number
   similarity_threshold: number
   golden_dataset_size: number
+  candidates_per_part?: number
+  rerank_enabled?: boolean
 }
 
 export interface KnowledgeBase {
@@ -86,7 +90,13 @@ export interface RetrievedChunk {
   section?: string
   score: number
   source: string
+  /** Score da fusão por posição (RRF); só comparável dentro da mesma resposta. */
+  fusion_score?: number | null
+  /** Parte da busca híbrida que achou o trecho. */
+  origem?: RetrievalOrigin | null
 }
+
+export type RetrievalOrigin = "lexica" | "vetorial" | "ambas"
 
 export interface RagChatRequest {
   query: string
