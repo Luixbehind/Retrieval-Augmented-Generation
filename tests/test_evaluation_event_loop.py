@@ -21,11 +21,21 @@ def _asyncio_run_do_nest_asyncio(main, *, debug=False):  # noqa: ANN001, ARG001 
     return asyncio.get_event_loop().run_until_complete(main)
 
 
+class _FakeDb:
+    """Só a leitura do `config` da base (specs/004: a avaliação usa a config da base, como o chat)."""
+
+    def execute(self, *args, **kwargs):  # noqa: ANN002, ANN003, ANN202, ARG002
+        return self
+
+    def scalar(self) -> None:
+        return None
+
+
 class _FakeRetrieval:
     def __init__(self, db) -> None:  # noqa: ANN001
         self.db = db
 
-    async def retrieve_lgpd(self, *args, **kwargs) -> list[dict]:  # noqa: ANN002, ANN003, ARG002
+    def retrieve(self, *args, **kwargs) -> list[dict]:  # noqa: ANN002, ANN003, ARG002
         return [{"id": "c1", "content": "Art. 46 - segurança."}]
 
 
@@ -42,7 +52,7 @@ def test_retrieve_and_answer_funciona_em_thread_sem_event_loop(monkeypatch: pyte
         try:
             for _ in range(2):  # duas execuções seguidas no mesmo processo
                 resultados.append(
-                    evaluation_service._retrieve_and_answer(None, knowledge_base_id=uuid4(), question="pergunta")
+                    evaluation_service._retrieve_and_answer(_FakeDb(), knowledge_base_id=uuid4(), question="pergunta")
                 )
         except Exception as exc:  # noqa: BLE001 - o teste inspeciona a falha
             resultados.append(exc)

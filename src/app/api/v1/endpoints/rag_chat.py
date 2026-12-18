@@ -7,6 +7,7 @@ entra na resposta quando já existir, para comparação lado a lado.
 
 from __future__ import annotations
 
+import asyncio
 import time
 from uuid import UUID
 
@@ -23,14 +24,19 @@ from app.models.rag_query import RagQuery
 from app.schemas.rag_chat import RagChatRequest, RagChatResponse, RetrievedChunk
 from app.services.answer_generation import generate_report_answer
 from app.services.document_processing import normalize_embedding, request_embedding
-from app.services.retrieval_service import (
-    DEFAULT_HYBRID_WEIGHT_BM25,
-    DEFAULT_HYBRID_WEIGHT_VECTOR,
-    DEFAULT_SIMILARITY_THRESHOLD,
-    RetrievalService,
-)
+from app.services.retrieval_service import RetrievalService, retrieval_params
 
 router = APIRouter(prefix="/knowledge-bases", tags=["rag-chat"])
+
+
+def _prompt_fields(item: dict) -> tuple[str | None, str | None]:
+    # Os campos que entram no prompt da geração (`[artigo ou seção] conteúdo`, generate_report_answer).
+    return (item.get("article") or item.get("section"), item.get("content"))
+
+
+def _same_content(a: list[dict], b: list[dict]) -> bool:
+    """Mesmos trechos na mesma ordem, com os campos que entram no prompt: a geração seria idêntica."""
+    return [_prompt_fields(item) for item in a] == [_prompt_fields(item) for item in b]
 
 
 def _to_retrieved_chunks(items: list[dict]) -> list[RetrievedChunk]:
@@ -42,6 +48,8 @@ def _to_retrieved_chunks(items: list[dict]) -> list[RetrievedChunk]:
             section=item.get("section"),
             score=item["score"],
             source=item["source"],
+            fusion_score=item.get("fusion_score"),
+            origem=item.get("origem"),
         )
         for item in items
     ]
@@ -73,40 +81,69 @@ async def rag_chat_query(
     if kb is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Knowledge base not found")
 
-    kb_config = kb.config or {}
-    similarity_threshold = float(kb_config.get("similarity_threshold", DEFAULT_SIMILARITY_THRESHOLD))
-    hybrid_weight_bm25 = float(kb_config.get("hybrid_weight_bm25", DEFAULT_HYBRID_WEIGHT_BM25))
-    hybrid_weight_vector = float(kb_config.get("hybrid_weight_vector", DEFAULT_HYBRID_WEIGHT_VECTOR))
+    params = retrieval_params(kb.config)
+    # Encerra a transação de leitura: a conexão do request volta ao pool enquanto as sessões dos ambientes
+    # trabalham (sem isso cada chat segurava 3 conexões). O registro em rag_queries abre outra no fim.
+    db.rollback()
 
     started_at = time.perf_counter()
 
-    # As chamadas ao Ollama abaixo são síncronas/bloqueantes; rodá-las em threadpool evita
+    # As chamadas ao Ollama e ao banco abaixo são síncronas/bloqueantes; rodá-las em threadpool evita
     # travar o event loop para as demais requisições da API enquanto elas estão em andamento.
     embedding = await run_in_threadpool(request_embedding, payload.query)
     normalized_embedding = normalize_embedding(embedding)
-    retrieval_service = RetrievalService(db)
+    engine = db.get_bind()
 
-    edited_results = await retrieval_service.retrieve_lgpd(
-        normalized_embedding,
-        payload.query,
-        similarity_threshold=similarity_threshold,
-        environment=ContentEnvironmentEnum.EDIT,
-        knowledge_base_id=knowledge_base_id,
-        hybrid_weight_bm25=hybrid_weight_bm25,
-        hybrid_weight_vector=hybrid_weight_vector,
-    )
-    published_results = await retrieval_service.retrieve_lgpd(
-        normalized_embedding,
-        payload.query,
-        similarity_threshold=similarity_threshold,
-        environment=ContentEnvironmentEnum.PUBLISHED,
-        knowledge_base_id=knowledge_base_id,
-        hybrid_weight_bm25=hybrid_weight_bm25,
-        hybrid_weight_vector=hybrid_weight_vector,
-    )
+    def retrieve(environment: ContentEnvironmentEnum) -> list[dict]:
+        # Uma sessão por ambiente (a Session não é thread-safe), no mesmo engine do tenant da requisição.
+        session = Session(bind=engine)
+        service = RetrievalService(session)
+        try:
+            found = service.candidates(
+                normalized_embedding,
+                payload.query,
+                environment=environment,
+                knowledge_base_id=knowledge_base_id,
+                params=params,
+            )
+        finally:
+            session.close()
+        # O reranker (LLM) roda com a sessão já fechada, sem segurar conexão do pool.
+        return service.finish(payload.query, found, params)
 
-    edited_answer = await run_in_threadpool(generate_report_answer, payload.query, edited_results)
-    published_answer = await run_in_threadpool(generate_report_answer, payload.query, published_results)
+    # EDIT e PUBLISHED em paralelo (specs/004-rag-busca-hibrida, FR-007/FR-008, research D6). O EDIT nunca
+    # espera o PUBLISHED; o PUBLISHED espera só a *busca* do EDIT para saber se os trechos são os mesmos e,
+    # nesse caso, reaproveita a resposta do EDIT em vez de gerar de novo.
+    loop = asyncio.get_running_loop()
+    edited_retrieved: asyncio.Future[list[dict]] = loop.create_future()
+    edited_generated: asyncio.Future[str | None] = loop.create_future()
+    for future in (edited_retrieved, edited_generated):
+        # Uma falha do EDIT já sobe pelo gather; marca a exceção como lida se o PUBLISHED não chegar a esperá-la.
+        future.add_done_callback(lambda f: f.cancelled() or f.exception())
+
+    async def edited() -> tuple[list[dict], str | None]:
+        try:
+            results = await run_in_threadpool(retrieve, ContentEnvironmentEnum.EDIT)
+        except BaseException as exc:
+            edited_retrieved.set_exception(exc)
+            raise
+        edited_retrieved.set_result(results)
+        try:
+            answer = await run_in_threadpool(generate_report_answer, payload.query, results)
+        except BaseException as exc:
+            edited_generated.set_exception(exc)
+            raise
+        edited_generated.set_result(answer)
+        return results, answer
+
+    async def published() -> tuple[list[dict], str | None]:
+        results = await run_in_threadpool(retrieve, ContentEnvironmentEnum.PUBLISHED)
+        edited_results = await asyncio.shield(edited_retrieved)
+        if _same_content(results, edited_results):
+            return results, await asyncio.shield(edited_generated)
+        return results, await run_in_threadpool(generate_report_answer, payload.query, results)
+
+    (edited_results, edited_answer), (published_results, published_answer) = await asyncio.gather(edited(), published())
 
     latency_ms = int((time.perf_counter() - started_at) * 1000)
     best_edited_score = max((item["score"] for item in edited_results), default=None)
@@ -127,7 +164,7 @@ async def rag_chat_query(
     db.commit()
 
     return RagChatResponse(
-        similarity_threshold=similarity_threshold,
+        similarity_threshold=params.similarity_threshold,
         latency_ms=latency_ms,
         edited=_to_retrieved_chunks(edited_results),
         edited_answer=edited_answer,

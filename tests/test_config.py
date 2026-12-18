@@ -32,3 +32,18 @@ def test_get_database_url_usa_database_url(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv("DATABASE_URL", url)
 
     assert Settings(_env_file=None).get_database_url() == url
+
+
+def test_reranker_padroes_e_sobrescrita(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reranker da busca híbrida (specs/004-rag-busca-hibrida, research D5)."""
+    monkeypatch.delenv("RERANKER_MODEL", raising=False)
+    monkeypatch.delenv("RERANKER_TIMEOUT_S", raising=False)
+    padrao = Settings(_env_file=None)
+    assert padrao.reranker_model == "qwen2.5:7b-instruct"
+    assert padrao.reranker_timeout_s == 60
+
+    monkeypatch.setenv("RERANKER_MODEL", "mistral")
+    monkeypatch.setenv("RERANKER_TIMEOUT_S", "5")
+    ajustado = Settings(_env_file=None)
+    assert ajustado.reranker_model == "mistral"
+    assert ajustado.reranker_timeout_s == 5

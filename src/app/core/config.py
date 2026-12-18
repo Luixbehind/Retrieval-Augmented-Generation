@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # Modelo usado como LLM-judge nas avaliações RAGAS. Se não definido, cai no mesmo llm_model
     # de produção — mas usar um modelo diferente evita o viés do modelo se autoavaliar.
     ragas_judge_model: str | None = None
+    # Reranking opcional da busca híbrida do chat (feature 004, desligado por padrão em cada base):
+    # LLM local que dá nota de relevância aos candidatos; sem resposta no prazo, vale a ordem da fusão.
+    reranker_model: str = "qwen2.5:7b-instruct"
+    reranker_timeout_s: float = 60
     report_download_api_key: str | None = None
     host: str = "0.0.0.0"
     port: int = 8000

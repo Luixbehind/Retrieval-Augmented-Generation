@@ -8,6 +8,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.models.knowledge_base import GoldenDatasetStatusEnum, KnowledgeBaseStatusEnum
 
 
+CONFIG_BUSCA_DOC = (
+    "Chaves usadas pela busca híbrida do chat e da avaliação: 'similarity_threshold' (0 a 1; descarta só "
+    "trechos achados apenas pela busca vetorial), 'candidates_per_part' (1 a 200, padrão 50: candidatos de cada "
+    "busca, léxica e vetorial) e 'rerank_enabled' (padrão false: reordena os candidatos com um LLM local). "
+    "'hybrid_weight_bm25' e 'hybrid_weight_vector' são obsoletas (aceitas e ignoradas: a fusão é por posição). "
+    "'top_k' não tem efeito na busca, que devolve até 10 trechos. Valor inválido vira o padrão."
+)
+
+
 class KnowledgeBaseBase(BaseModel):
     name: str = Field(min_length=1, max_length=255, examples=["Base de Conhecimento - Cliente Acme"])
     description: str | None = Field(
@@ -29,14 +38,14 @@ class KnowledgeBaseCreate(KnowledgeBaseBase):
             "Configuração de retrieval e avaliação da knowledge base. Se omitido, o banco aplica o default "
             "{'top_k': 5, 'hybrid_weight_bm25': 0.7, 'hybrid_weight_vector': 0.3, 'similarity_threshold': 0.1, "
             "'golden_dataset_size': 8}. 'golden_dataset_size' é a quantidade padrão de perguntas geradas por "
-            "POST .../golden-questions/generate quando num_questions não é informado na chamada."
+            "POST .../golden-questions/generate quando num_questions não é informado na chamada. " + CONFIG_BUSCA_DOC
         ),
         examples=[
             {
                 "top_k": 5,
-                "hybrid_weight_bm25": 0.7,
-                "hybrid_weight_vector": 0.3,
                 "similarity_threshold": 0.1,
+                "candidates_per_part": 50,
+                "rerank_enabled": False,
                 "golden_dataset_size": 8,
             }
         ],
@@ -51,9 +60,9 @@ class KnowledgeBaseCreate(KnowledgeBaseBase):
                     "type": "cliente",
                     "config": {
                         "top_k": 5,
-                        "hybrid_weight_bm25": 0.7,
-                        "hybrid_weight_vector": 0.3,
                         "similarity_threshold": 0.1,
+                        "candidates_per_part": 50,
+                        "rerank_enabled": False,
                         "golden_dataset_size": 8,
                     },
                 }
@@ -71,13 +80,17 @@ class KnowledgeBaseUpdate(BaseModel):
     )
     config: dict | None = Field(
         default=None,
-        description="Configuração de retrieval/avaliação a ser sobrescrita (campos omitidos mantêm o valor atual).",
+        description=(
+            "Configuração de retrieval/avaliação. O objeto enviado substitui o `config` inteiro: envie todas as "
+            "chaves que devem ser mantidas (chaves ausentes voltam ao padrão da busca). Omitir o campo `config` "
+            "mantém a configuração atual. " + CONFIG_BUSCA_DOC
+        ),
         examples=[
             {
-                "top_k": 8,
-                "hybrid_weight_bm25": 0.6,
-                "hybrid_weight_vector": 0.4,
+                "top_k": 5,
                 "similarity_threshold": 0.15,
+                "candidates_per_part": 50,
+                "rerank_enabled": True,
                 "golden_dataset_size": 12,
             }
         ],
@@ -89,10 +102,8 @@ class KnowledgeBaseUpdate(BaseModel):
                 {
                     "description": "Atualizada após revisão contratual de 2026.",
                     "config": {
-                        "top_k": 8,
-                        "hybrid_weight_bm25": 0.6,
-                        "hybrid_weight_vector": 0.4,
                         "similarity_threshold": 0.15,
+                        "rerank_enabled": True,
                         "golden_dataset_size": 12,
                     },
                 }

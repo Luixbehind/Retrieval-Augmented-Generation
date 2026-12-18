@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 
 import pytest
 from sqlalchemy import select
@@ -134,13 +133,11 @@ def test_download_reagrupa_os_itens_nas_secoes(relatorio_finalizado) -> None:
 def test_pergunta_sobre_um_item_recupera_o_item_primeiro(relatorio_finalizado) -> None:
     db, _, knowledge_base, _ = relatorio_finalizado
 
-    resultados = asyncio.run(
-        RetrievalService(db).retrieve_lgpd(
-            _vector(2),  # eixo do 1º item de "Pontos fora da lei"
-            "compartilhamento de dados de saúde com parceiros",
-            environment=ContentEnvironmentEnum.EDIT,
-            knowledge_base_id=knowledge_base.id,
-        )
+    resultados = RetrievalService(db).retrieve(
+        _vector(2),  # eixo do 1º item de "Pontos fora da lei"
+        "compartilhamento de dados de saúde com parceiros",
+        environment=ContentEnvironmentEnum.EDIT,
+        knowledge_base_id=knowledge_base.id,
     )
 
     assert resultados[0]["content"].startswith("Compartilhamento de dados de saúde com parceiros")

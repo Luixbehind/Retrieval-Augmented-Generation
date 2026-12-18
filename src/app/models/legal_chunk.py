@@ -40,4 +40,5 @@ class LegalChunk(Base):
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
         Index("idx_legal_article", "article"),
+        Index("idx_legal_chunks_document_id", "document_id"),
     )

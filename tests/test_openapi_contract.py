@@ -19,3 +19,50 @@ def test_schema_openapi_igual_ao_snapshot() -> None:
     expected = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
 
     assert app.openapi() == expected
+
+
+# RetrievedChunk antes da feature 004 (snapshot da develop 10fac83): tipo de cada campo e obrigatórios.
+RETRIEVED_CHUNK_ANTES = {
+    "id": {"type": "string"},
+    "content": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+    "title": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+    "summary": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+    "article": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+    "section": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+    "score": {"type": "number"},
+    "source": {"type": "string"},
+}
+
+
+def _tipo(prop: dict) -> dict:
+    return {k: v for k, v in prop.items() if k in ("type", "anyOf", "enum")}
+
+
+def test_retrieved_chunk_so_ganha_campos_de_fusao() -> None:
+    """specs/004-rag-busca-hibrida FR-009, FR-017, SC-005: mudança só aditiva no /rag-chat."""
+    schema = app.openapi()["components"]["schemas"]["RetrievedChunk"]
+    props = schema["properties"]
+
+    for nome, tipo in RETRIEVED_CHUNK_ANTES.items():
+        assert _tipo(props[nome]) == tipo, nome
+    assert set(schema["required"]) == {"id", "score", "source"}
+
+    assert _tipo(props["fusion_score"]) == {"anyOf": [{"type": "number"}, {"type": "null"}]}
+    assert _tipo(props["origem"]) == {
+        "anyOf": [{"enum": ["lexica", "vetorial", "ambas"], "type": "string"}, {"type": "null"}]
+    }
+    assert set(props) == set(RETRIEVED_CHUNK_ANTES) | {"fusion_score", "origem"}
+    assert "similaridade" in props["score"]["description"].lower()
+
+
+def test_patch_config_documenta_que_o_objeto_e_substituido() -> None:
+    """Review (ciclo 2): o PATCH grava o `config` inteiro; um exemplo parcial apagaria as outras chaves."""
+    from app.main import app
+
+    campo = app.openapi()["components"]["schemas"]["KnowledgeBaseUpdate"]["properties"]["config"]
+
+    assert "substitui" in campo["description"]
+    (exemplo,) = campo["examples"]
+    assert {"top_k", "similarity_threshold", "candidates_per_part", "rerank_enabled", "golden_dataset_size"} <= set(
+        exemplo
+    )
