@@ -90,6 +90,8 @@ def test_iterative_scan_completa_os_candidatos_da_base(db_session: Session, corp
     db_session.execute(text("SET LOCAL enable_seqscan = off"))
     db_session.execute(text("SET LOCAL enable_sort = off"))
     db_session.execute(text("SET LOCAL hnsw.ef_search = 10"))
+    # O padrão mudou no pgvector 1.0 (off → strict_order): o controle desliga explicitamente.
+    db_session.execute(text("SET LOCAL hnsw.iterative_scan = off"))
 
     sem_iterative = db_session.execute(vector_statement(query, [document_id], 25)).all()
     service = RetrievalService(db_session)
