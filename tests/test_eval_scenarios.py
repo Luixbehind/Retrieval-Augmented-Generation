@@ -6,6 +6,7 @@ Cobre FR-001, FR-002, FR-003, FR-004, FR-007, FR-011 e FR-013.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import unicodedata
 from pathlib import Path
@@ -145,3 +146,37 @@ def test_cenario_v1_inalterado(arquivo: str) -> None:
     conteudo = (PROJECT_ROOT / "data" / "production_scenario" / arquivo).read_bytes().replace(b"\r\n", b"\n")
 
     assert hashlib.sha256(conteudo).hexdigest() == V1_SHA256[arquivo]
+
+
+# --- specs/004-rag-busca-hibrida, FR-014: relatório de referência para o Hit@5 --------------------------
+
+
+def _normalizar(texto: str) -> str:
+    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", sem_acento.lower()).strip()
+
+
+def _relatorio_referencia() -> dict:
+    return json.loads((SCENARIOS_DIR / V2 / "relatorio_referencia.json").read_text(encoding="utf-8"))
+
+
+def test_relatorio_referencia_cobre_cada_violacao_uma_vez() -> None:
+    relatorio = _relatorio_referencia()
+    itens = relatorio["itens"]
+    gabarito = load_scenario(SCENARIOS_DIR / V2).gabarito
+    violacoes = [item["violation_id"] for item in itens if item["violation_id"] is not None]
+
+    assert relatorio["cenario"] == V2
+    assert len({item["id"] for item in itens}) == len(itens)
+    assert sorted(violacoes) == sorted(v.id for v in gabarito.violations)  # V01–V13, cada uma uma vez
+    assert sum(item["violation_id"] is None for item in itens) >= 8
+    assert all(item["content"].strip() and item["section"].strip() for item in itens)
+
+
+def test_relatorio_referencia_nao_copia_as_perguntas_do_golden() -> None:
+    """O texto dos itens não reproduz as perguntas (não inflar o casamento léxico, research D9)."""
+    perguntas = [_normalizar(q.question).rstrip("?") for q in load_scenario(SCENARIOS_DIR / V2).golden.questions]
+    conteudos = [_normalizar(item["content"]) for item in _relatorio_referencia()["itens"]]
+
+    for pergunta in perguntas:
+        assert not any(pergunta in conteudo for conteudo in conteudos), pergunta

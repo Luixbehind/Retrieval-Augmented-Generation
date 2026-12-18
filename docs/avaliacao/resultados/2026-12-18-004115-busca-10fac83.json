@@ -1,0 +1,80 @@
+{
+  "commit": "10fac83",
+  "executado_em": "2026-12-18T00:39:02+00:00",
+  "config": {
+    "similarity_threshold": 0.1,
+    "candidates_per_part": 50,
+    "rerank_enabled": false,
+    "top_k": 10
+  },
+  "hit_at_5": {
+    "legada": {
+      "valor": 0.9230769230769231,
+      "acertos": 12,
+      "total": 13,
+      "por_pergunta": {
+        "G01": true,
+        "G02": true,
+        "G03": true,
+        "G04": true,
+        "G05": true,
+        "G06": true,
+        "G07": true,
+        "G08": true,
+        "G09": true,
+        "G10": true,
+        "G11": true,
+        "G12": false,
+        "G13": true
+      }
+    },
+    "nova": {
+      "valor": 0.9230769230769231,
+      "acertos": 12,
+      "total": 13,
+      "por_pergunta": {
+        "G01": true,
+        "G02": true,
+        "G03": true,
+        "G04": true,
+        "G05": true,
+        "G06": true,
+        "G07": true,
+        "G08": true,
+        "G09": true,
+        "G10": false,
+        "G11": true,
+        "G12": true,
+        "G13": true
+      }
+    }
+  },
+  "latencia_ms": {
+    "legada": {
+      "p50": 230.39,
+      "p95": 265.6,
+      "n": 200
+    },
+    "nova": {
+      "p50": 61.76,
+      "p95": 71.54,
+      "n": 200
+    }
+  },
+  "plano": {
+    "nova": {
+      "vetorial": {
+        "nos": [
+          "Limit",
+          "Index Scan using idx_legal_embedding on legal_chunks"
+        ],
+        "usa_hnsw": true,
+        "usa_gin": false,
+        "usa_indice_documento": false,
+        "seq_scan": false
+      },
+      "lexica": null
+    }
+  },
+  "corpus_sintetico": 10000
+}

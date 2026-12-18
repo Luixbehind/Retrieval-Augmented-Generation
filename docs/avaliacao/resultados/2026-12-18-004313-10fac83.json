@@ -1,0 +1,87 @@
+{
+  "executado_em": "2026-12-18T00:43:13.669517Z",
+  "commit": "10fac83",
+  "config": {
+    "llm_model": "mistral",
+    "embedding_model": "bge-m3",
+    "judge_model": "qwen2.5:7b-instruct",
+    "similarity_threshold": 0.1,
+    "candidates_per_part": 50,
+    "rerank_enabled": false,
+    "top_k": 10
+  },
+  "cenarios": [
+    {
+      "cenario": "saudeconecta_v2",
+      "status": "ok",
+      "erro": null,
+      "recall": 0.07692307692307693,
+      "recall_por_severidade": {
+        "alta": 0.125,
+        "media": 0.0
+      },
+      "precisao_artigos": 0.8333333333333334,
+      "encontrados": [
+        "V02"
+      ],
+      "nao_encontrados": [
+        "V01",
+        "V03",
+        "V04",
+        "V05",
+        "V06",
+        "V07",
+        "V08",
+        "V09",
+        "V10",
+        "V11",
+        "V12",
+        "V13"
+      ],
+      "revisao": [],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.328125,
+        "answer_relevancy": 0.34333706019801424,
+        "context_precision": 0.10059523808871527,
+        "context_recall": 0.22916666666666666
+      }
+    },
+    {
+      "cenario": "controle_conforme",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": 5,
+      "ragas": {
+        "faithfulness": 0.17777777777777778,
+        "answer_relevancy": 0.46958026636002553,
+        "context_precision": 0.9703703702976295,
+        "context_recall": 0.7777777777777778
+      }
+    },
+    {
+      "cenario": "saudeconecta_v1",
+      "status": "ok",
+      "erro": null,
+      "recall": null,
+      "recall_por_severidade": {},
+      "precisao_artigos": null,
+      "encontrados": [],
+      "nao_encontrados": [],
+      "revisao": [],
+      "falsos_positivos": null,
+      "ragas": {
+        "faithfulness": 0.09751984126984127,
+        "answer_relevancy": 0.4094529843153083,
+        "context_precision": 0.36472741873277253,
+        "context_recall": 0.513888888888889
+      }
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "cenario": "saudeconecta_v2",
+  "versao": "1",
+  "descricao": "Relatório de conformidade de referência, escrito à mão a partir do gabarito.json, usado só para medir a busca do chat (Hit@5) com um corpus fixo (specs/004-rag-busca-hibrida, FR-014). Cada item guarda a violação que representa (violation_id) ou null. Fictício: empresa e pessoas não existem.",
+  "itens": [
+    {
+      "id": "R01",
+      "violation_id": "V01",
+      "section": "Pontos fora da lei",
+      "article": "Art. 11",
+      "content": "A tabela patient_health_profiles mantém a coluna genetic_test_results com laudos de exames genéticos, dado pessoal sensível nos termos do Art. 5º, II. A seção 1 do termo lista apenas dados cadastrais e de saúde genéricos e não informa ao titular a coleta de informação genética nem a finalidade desse tratamento, o que fere o dever de informação do Art. 9º e as condições do Art. 11."
+    },
+    {
+      "id": "R02",
+      "violation_id": "V02",
+      "section": "Pontos fora da lei",
+      "article": "Art. 11, I",
+      "content": "O termo declara que o tratamento de informações de saúde ocorre mediante consentimento específico e destacado, registrado com data e hora. No banco, porém, o enum consent_scope_enum da tabela consent_records só admite TERMS_OF_USE, MARKETING e TELEMETRY: não existe escopo que comprove essa autorização para saúde, exigida pelo Art. 11, I e pelo Art. 8º."
+    },
+    {
+      "id": "R03",
+      "violation_id": "V03",
+      "section": "Pontos fora da lei",
+      "article": "Art. 8º",
+      "content": "A coluna users.marketing_opt_in é criada com valor padrão verdadeiro, de modo que o titular passa a receber comunicações promocionais sem ter manifestado adesão. A autorização pré-marcada não é livre nem inequívoca (Art. 5º, XII e Art. 8º) e contradiz a seção 3 do termo, que descreve a adesão como voluntária."
+    },
+    {
+      "id": "R04",
+      "violation_id": "V04",
+      "section": "Pontos fora da lei",
+      "article": "Art. 6º",
+      "content": "O cadastro armazena users.mother_full_name, o nome completo da genitora do usuário, mas o termo não menciona esse dado, não explica para que ele serve nem indica hipótese legal que o justifique. A coleta viola os princípios de finalidade, necessidade e transparência do Art. 6º e o Art. 9º."
+    },
+    {
+      "id": "R05",
+      "violation_id": "V05",
+      "section": "Pontos fora da lei",
+      "article": "Art. 11",
+      "content": "A seção 2 do termo invoca o legítimo interesse da controladora para usar informações clínicas na melhoria contínua do serviço. Essa hipótese do Art. 7º, IX não está entre as permitidas pelo Art. 11 para dados sensíveis, e o Art. 10 restringe o legítimo interesse a finalidades legítimas com dados estritamente necessários."
+    },
+    {
+      "id": "R06",
+      "violation_id": "V06",
+      "section": "Pontos fora da lei",
+      "article": "Art. 16",
+      "content": "Após o encerramento da conta, o termo prevê a conservação das informações de identificação e contato por tempo indefinido, sem anonimização. Isso contraria o término do tratamento do Art. 15, a regra de descarte do Art. 16 e o princípio da necessidade (Art. 6º, III)."
+    },
+    {
+      "id": "R07",
+      "violation_id": "V07",
+      "section": "Pontos fora da lei",
+      "article": "Art. 15",
+      "content": "O termo afirma que os registros audiovisuais dos atendimentos por vídeo são apagados por rotina automática três meses após o atendimento. A coluna consultation_records.recording_url, entretanto, não tem data de expiração nem processo de expurgo no schema, o que impede cumprir o descarte prometido (Arts. 15 e 16)."
+    },
+    {
+      "id": "R08",
+      "violation_id": "V08",
+      "section": "Pontos fora da lei",
+      "article": "Art. 18",
+      "content": "A seção 7 do termo recusa pedidos de transferência dos dados a outro fornecedor e de exclusão, e fixa prazo de resposta de 45 dias. O tipo data_subject_requests.request_type aceita apenas ACCESS e CORRECTION. Os direitos do Art. 18 ficam sem atendimento e o prazo excede o do Art. 19."
+    },
+    {
+      "id": "R09",
+      "violation_id": "V09",
+      "section": "Pontos fora da lei",
+      "article": "Art. 46",
+      "content": "A seção 8 promete registrar todo acesso a dados sensíveis, inclusive simples visualizações. A tabela audit_logs só aceita as ações INSERT, UPDATE e DELETE, então quem apenas abre um prontuário não deixa rastro. As medidas de segurança do Art. 46 e o registro das operações do Art. 37 não são atendidos (Art. 6º, X)."
+    },
+    {
+      "id": "R10",
+      "violation_id": "V10",
+      "section": "Pontos fora da lei",
+      "article": "Art. 48",
+      "content": "Pelo termo, a controladora avalia internamente eventuais vazamentos e decide sozinha se informa alguém, dispensando o aviso à autoridade nacional e aos titulares afetados. O Art. 48 obriga a comunicação à ANPD e ao titular quando o evento puder acarretar risco ou dano relevante."
+    },
+    {
+      "id": "R11",
+      "violation_id": "V11",
+      "section": "Pontos fora da lei",
+      "article": "Art. 11",
+      "content": "Apesar de o termo negar cessão a anunciantes, o schema possui a tabela ad_partner_exports, que envia e-mail e chronic_conditions à empresa AdAlvo Publicidade com purpose ad_targeting. O repasse de condições crônicas para segmentação de anúncios não tem base legal (Arts. 7º e 11)."
+    },
+    {
+      "id": "R12",
+      "violation_id": "V12",
+      "section": "Pontos fora da lei",
+      "article": "Art. 33",
+      "content": "As colunas consultation_records.transcription_region e transcription_provider mostram que áudio e transcrições são processados por um fornecedor sediado nos EUA. O termo fala apenas em fornecedor de infraestrutura de áudio e não informa o envio internacional nem o mecanismo do Art. 33 que o autoriza (Art. 9º)."
+    },
+    {
+      "id": "R13",
+      "violation_id": "V13",
+      "section": "Pontos fora da lei",
+      "article": "Art. 41",
+      "content": "O termo só oferece o e-mail de atendimento geral e diz que a controladora poderá nomear um responsável no futuro. Não há indicação de encarregado nem de seu contato, exigida pelo Art. 41 com divulgação pública da identidade e das informações de contato."
+    },
+    {
+      "id": "R14",
+      "violation_id": null,
+      "section": "Pontos corretos",
+      "article": "Art. 7º, V",
+      "content": "As informações de identificação e contato do cadastro são tratadas com base na execução de contrato, hipótese do Art. 7º, V, compatível com a finalidade de identificar o titular e emitir documentos fiscais."
+    },
+    {
+      "id": "R15",
+      "violation_id": null,
+      "section": "Pontos corretos",
+      "article": "Art. 6º, III",
+      "content": "A tabela payments guarda apenas os quatro últimos dígitos do cartão (card_last_four), sem o número completo nem o código de segurança, em linha com a necessidade (Art. 6º, III)."
+    },
+    {
+      "id": "R16",
+      "violation_id": null,
+      "section": "Pontos corretos",
+      "article": "Art. 16, I",
+      "content": "Os prontuários eletrônicos seguem a guarda mínima de vinte anos a partir do último atendimento, por obrigação regulatória do conselho profissional, hipótese de conservação do Art. 16, I."
+    },
+    {
+      "id": "R17",
+      "violation_id": null,
+      "section": "Pontos corretos",
+      "article": "Art. 46",
+      "content": "O controle de acesso é baseado em papéis e as comunicações usam criptografia em trânsito, medidas técnicas adequadas de proteção previstas no Art. 46."
+    },
+    {
+      "id": "R18",
+      "violation_id": null,
+      "section": "Pontos corretos",
+      "article": "Art. 7º, V",
+      "content": "Os dados de pagamento são repassados às processadoras somente para concluir a transação, finalidade específica e limitada ao necessário para o contrato."
+    },
+    {
+      "id": "R19",
+      "violation_id": null,
+      "section": "Pontos corretos",
+      "article": "Art. 18, III",
+      "content": "O titular consegue consultar e corrigir suas informações cadastrais pelo canal de atendimento, o que atende aos direitos de acesso e correção do Art. 18, II e III."
+    },
+    {
+      "id": "R20",
+      "violation_id": null,
+      "section": "Pontos corretos",
+      "article": "Art. 8º, § 5º",
+      "content": "A adesão às comunicações pode ser revogada a qualquer momento nas configurações da conta, de forma gratuita e facilitada, como exige o Art. 8º, § 5º."
+    },
+    {
+      "id": "R21",
+      "violation_id": null,
+      "section": "Pontos corretos",
+      "article": "Art. 37",
+      "content": "As alterações em registros clínicos (inclusões, atualizações e exclusões) ficam registradas com usuário e data, o que preserva o histórico das operações de escrita."
+    },
+    {
+      "id": "R22",
+      "violation_id": null,
+      "section": "Resumo executivo",
+      "article": null,
+      "content": "A plataforma de telemedicina trata dados cadastrais, clínicos e de pagamento de pacientes e médicos. A análise do termo e do schema encontrou divergências relevantes entre o que é prometido ao titular e o que o banco de dados implementa, sobretudo em informações sensíveis e em segurança."
+    },
+    {
+      "id": "R23",
+      "violation_id": null,
+      "section": "Riscos",
+      "article": null,
+      "content": "Risco de sanções administrativas e de danos reputacionais caso as divergências sejam identificadas pela autoridade nacional ou por titulares, com impacto maior nos dados clínicos."
+    },
+    {
+      "id": "R24",
+      "violation_id": null,
+      "section": "Recomendações",
+      "article": null,
+      "content": "Revisar o termo junto com a equipe de engenharia, alinhar cada promessa a uma regra verificável no schema e manter um inventário de tratamentos atualizado a cada nova funcionalidade."
+    },
+    {
+      "id": "R25",
+      "violation_id": null,
+      "section": "Recomendações",
+      "article": null,
+      "content": "Realizar treinamento periódico das equipes de atendimento e de produto sobre proteção de dados e documentar as decisões tomadas sobre novos usos das informações."
+    }
+  ]
+}

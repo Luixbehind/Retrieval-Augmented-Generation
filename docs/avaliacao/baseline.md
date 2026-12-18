@@ -137,3 +137,92 @@ Conferidos nos 11 relatórios concluídos durante as medições, no banco do ten
   nenhum artigo citado deixa de existir e todo artigo vem com os trechos que o fundamentam. A qualidade
   da detecção de violações continua limitada pelo modelo de geração. É candidata a uma feature própria
   (modelo maior, prompt por tabela ou mais rodadas por medição).
+
+## Feature 004 — busca híbrida do chat
+
+Medido com `poetry run medir-busca --client-slug tcc-avaliacao` (`data/eval_scenarios/README.md`). A busca
+antiga (congelada em `app/evaluation/busca_legada.py`) e a nova rodam no mesmo banco e com os mesmos vetores.
+O campo `commit` dos JSONs é `10fac83` (a `develop` de partida), porque o código da feature ainda não estava
+commitado; as execuções correspondem às etapas abaixo.
+
+### Hit@5 (relatório de referência, G01–G13)
+
+| Execução | Legada | Nova | Erros da nova |
+|---|---|---|---|
+| `2026-12-17-225315` (primeira versão) | 0,92 (12/13; erra G12) | 0,85 (11/13) | G10, G12 |
+| `2026-12-18-004115` (HNSW forçado + lexemas comuns ignorados) | 0,92 (12/13; erra G12) | 0,92 (12/13) | G10 |
+| `2026-12-18-113636` (final: + HNSW só em bases ≥ 1.000 itens + desempate pelo conteúdo) | 0,92 (12/13; erra G12) | **0,92 (12/13)** | G10 |
+
+Na primeira versão, lexemas genéricos do domínio (`dad`, `pesso`) casavam com quase todos os itens. A parte
+léxica devolvia a base inteira, e a fusão punha à frente itens medianos presentes nas duas partes. O R12,
+1º na parte vetorial, ficava fora do top 6. Medido offline sobre as mesmas listas: ignorar lexemas presentes
+em mais de 50% dos itens deu 0,85; em mais de 30%, 0,92; peso 0,5 na léxica, 0,85; só vetorial, 1,00. O
+relatório de referência é paráfrase e não copia as perguntas, o que desfavorece a parte léxica. A versão
+final ignora os lexemas presentes em mais de 30% dos itens (bases com 20 itens ou mais). A G10 continua
+errando: o R10 não divide nenhum lexema relevante com a pergunta e é só o 4º na parte vetorial.
+
+### Latência da recuperação (10 mil itens sintéticos, 200 consultas)
+
+| Execução | Legada p50 / p95 | Nova p50 / p95 | Plano da nova (vetorial / léxica) |
+|---|---|---|---|
+| `2026-12-17-225315` (primeira versão) | 251,8 / 299,12 ms | 239,83 / 263,55 ms | Seq Scan + Sort / Seq Scan + Sort |
+| `2026-12-18-003342` (+ HNSW forçado) | 243,74 / 284,95 ms | 209,92 / 234,03 ms | HNSW / Seq Scan + Sort |
+| `2026-12-18-004115` (+ lexemas comuns ignorados) | 230,39 / 265,6 ms | 61,76 / 71,54 ms | HNSW / não roda (ver abaixo) |
+| `2026-12-18-113636` (final) | 232,15 / 277,16 ms | **68,84 / 74,03 ms** | HNSW / não roda (ver abaixo) |
+
+- Com 10 mil itens, o planner escolhia varredura na parte vetorial (37–43 ms por consulta) em vez do HNSW
+  (6 ms). Por isso o serviço força o índice só nessa consulta.
+- No corpus sintético o vocabulário é pequeno: todos os lexemas das consultas passam de 30% dos itens, e a
+  parte léxica não roda na versão final. **Pior caso** medido na mesma base, com o filtro desligado (a
+  léxica casando com a base inteira): p50 221,2 ms, p95 **238,31 ms**. Com o filtro ligado, no mesmo
+  script: p50 69,6 ms, p95 77,71 ms.
+
+### Critérios bloqueantes
+
+- **SC-001** (p95 < 300 ms com ~10 mil itens): atendido. 74,03 ms na versão final; 238,31 ms no pior caso
+  da parte léxica (medido antes do desempate pelo conteúdo, que só afeta empates).
+- **SC-002** (Hit@5 ≥ 0,8): atendido. 0,92, igual à busca antiga.
+
+### RAGAS (não bloqueante, SC-003)
+
+`poetry run avaliar-cenarios --client-slug tcc-avaliacao --golden-v1` contra a API da branch, duas rodadas:
+R1 ([`2026-12-18-004313-10fac83.json`](resultados/2026-12-18-004313-10fac83.json), antes do HNSW condicional
+e do desempate) e R2, final ([`2026-12-18-114713-10fac83.json`](resultados/2026-12-18-114713-10fac83.json)).
+A comparação é com a rodada C da feature 003 (estado da `develop`). Métricas: faithfulness /
+answer_relevancy / context_precision / context_recall.
+
+| Cenário | 003 (C) | 004 R1 | 004 R2 (final) |
+|---|---|---|---|
+| v2 | 0,30 / 0,53 / 0,18 / 0,17 | 0,33 / 0,34 / 0,10 / 0,23 | 0,25 / 0,44 / 0,13 / 0,19 |
+| controle | 0,28 / 0,26 / 0,26 / 0,78 | 0,18 / 0,47 / 0,97 / 0,78 | 0,06 / 0,68 / 0,32 / 0,56 |
+| v1 | 0,24 / 0,27 / 0,29 / 0,56 | 0,10 / 0,41 / 0,36 / 0,51 | 0,14 / 0,29 / 0,26 / 0,60 |
+
+Gabarito v2: R1 recall 1/13, precisão de artigos 0,83, controle 0 falsos positivos; R2 recall 0/13, precisão
+de artigos 0,88, controle 1 falso positivo.
+
+- **SC-003** (precision ≥ base + 0,10 e recall ≥ base): não atendido de forma consistente. Só o controle da R1
+  atende, e a mesma métrica cai de 0,97 para 0,32 entre R1 e R2.
+- **Leitura:** o RAGAS avalia a busca sobre o relatório que o LLM gera em cada rodada, e esse relatório muda
+  muito entre rodadas do mesmo código (recall do gabarito v2 entre 0/13 e 3/13 na feature 003). Com uma
+  rodada por configuração, as diferenças acima são do tamanho da variância e não permitem concluir nada
+  sobre a busca. A medida da busca em si é o Hit@5 sobre o relatório fixo (seção acima).
+
+### Latência total do chat (não bloqueante, SC-004)
+
+`/rag-chat` nas 16 perguntas do golden v2, numa base temporária com EDIT = PUBLISHED = relatório de
+referência, alternando a API antiga (`rag-api`, porta 8000, código da `develop`) e a da branch (porta 8001),
+no mesmo banco e no mesmo Ollama. Só a `latency_ms` foi guardada; a base foi removida no fim.
+
+| Rodada | Antiga média ± desvio (p95) | Nova média ± desvio (p95) | Queda média |
+|---|---|---|---|
+| 1 (antes do desempate pelo conteúdo) | 30.152 ± 7.081 ms (39.637) | 32.193 ± 12.056 ms (52.584) | −6,8% |
+| 2 (final) | 22.390 ± 3.934 ms (27.189) | 15.384 ± 3.321 ms (20.630) | **31,3%** |
+
+- Na rodada 1, as cópias EDIT e PUBLISHED do mesmo item saíam em ordens diferentes quando havia empate no
+  `ts_rank_cd` (o desempate era pelo `id`). A geração não era reaproveitada e o chat gerava duas respostas.
+  Bug corrigido (desempate pelo conteúdo) com teste de regressão.
+- As duas gerações em paralelo levam o mesmo que em sequência: o Ollama local atende uma geração por vez
+  (premissa `OLLAMA_NUM_PARALLEL` do PRD). O ganho vem de gerar uma vez só quando os trechos são os mesmos.
+- **SC-004** (queda ≥ 30%): atendido na rodada final, com margem pequena. A média da API antiga variou de
+  30,2 s para 22,4 s entre as rodadas, então a variância é do tamanho da margem.
+

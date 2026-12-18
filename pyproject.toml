@@ -38,6 +38,7 @@ python-docx = "^1.2.0"
 start = "app.main:run"
 scrape-lgpd = "app.services.lgpd_scraper:main"
 avaliar-cenarios = "app.evaluation.cli:main"
+medir-busca = "app.evaluation.medir_busca:main"
 ingerir-lgpd = "app.services.lgpd_ingestion:main"
 
 [build-system]

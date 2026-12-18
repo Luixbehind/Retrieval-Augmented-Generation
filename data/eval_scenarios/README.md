@@ -52,3 +52,28 @@ A geração é determinística: sem mudança no `termo.md`, os arquivos gerados 
 ## Rodar a avaliação
 
 Ver `docs/avaliacao/baseline.md` e o comando `poetry run avaliar-cenarios --help`.
+
+## Medir a busca do chat (`medir-busca`, feature 004)
+
+`saudeconecta_v2/relatorio_referencia.json` é um relatório de conformidade **fixo**, escrito à mão a partir
+do `gabarito.json`: 13 itens de violação (cada um anotado com o `violation_id` que representa), 8 pontos
+conformes e 4 itens de ruído (resumo, riscos e recomendações genéricas). O texto não reproduz as perguntas
+do golden, para não inflar o casamento por palavra. Com ele, o Hit@5 mede só a busca, sem depender da
+análise gerada pelo LLM.
+
+```bash
+poetry run medir-busca --client-slug tcc-avaliacao                 # Hit@5 + p50/p95 com 10 mil itens
+poetry run medir-busca --client-slug tcc-avaliacao --sem-sintetico # só o Hit@5
+```
+
+- **Hit@5**: para cada pergunta G01–G13, acerto se o item com o mesmo `violation_id` está entre os 5
+  primeiros trechos recuperados. G14–G16 (sem violação) ficam fora do cálculo. Compara a busca antiga
+  (congelada em `app/evaluation/busca_legada.py`) com a nova, no mesmo banco e com os mesmos vetores.
+- **Latência**: p50/p95 de 200 consultas numa base sintética de 10 mil itens (removida no fim; `--manter`
+  para inspecionar). O JSON também guarda o plano (`EXPLAIN`) das consultas da busca nova.
+- Resultado em `docs/avaliacao/resultados/<data>-busca-<commit>.json`. A saída mostra só ids, contagens e
+  tempos (sem conteúdo).
+- Rodando no host (fora do Docker), aponte o Ollama para o host:
+  `OLLAMA_BASE_URL=http://localhost:11434 poetry run medir-busca ...`.
+- Ao mudar o relatório de referência, a base de referência é recriada (o nome dela inclui um hash do
+  conteúdo).
