@@ -111,6 +111,15 @@ export interface RagChatResponse {
   published_answer?: string
 }
 
+/** Versão a que pertence um pedaço de texto do streaming; "ambas" quando há uma só geração. */
+export type ChatStreamVersion = "edited" | "published" | "ambas"
+
+/** Evento `trechos` do streaming do chat. */
+export type ChatStreamChunks = Pick<RagChatResponse, "edited" | "published" | "similarity_threshold"> & {
+  /** A busca da versão publicada ainda não terminou: `published` vazio não quer dizer "sem resultado". */
+  published_pending?: boolean
+}
+
 export interface ApplicableArticle {
   article: string
   description: string
@@ -125,6 +134,8 @@ export interface LgpdComplianceStatusResponse {
   result?: LgpdComplianceResponse | null
   schema_file_name?: string | null
   terms_file_name?: string | null
+  /** Modelo usado na análise; vazio em relatórios antigos. */
+  model_name?: string | null
 }
 
 export interface LgpdComplianceResponse {

@@ -28,7 +28,7 @@ import {
   publishKnowledgeBase,
   updateKnowledgeBase,
 } from "@/api/knowledgeBases"
-import { askRagChat } from "@/api/ragChat"
+import { streamRagChat } from "@/api/ragChat"
 import {
   analyzeLgpdCompliance,
   downloadComplianceReport,
@@ -62,6 +62,8 @@ import type {
   KnowledgeBase,
   KnowledgeBaseStatus,
   LgpdComplianceResponse,
+  ChatStreamChunks,
+  ChatStreamVersion,
   RagChatResponse,
   RetrievalOrigin,
   RetrievedChunk,
@@ -481,23 +483,52 @@ function ListBlock({
 interface ChatTurn {
   id: string
   query: string
-  result?: RagChatResponse
+  /** Resposta parcial durante o streaming; completa quando `done`. */
+  result?: Partial<RagChatResponse> & ChatStreamChunks
+  done?: boolean
   error?: string
 }
 
-function ChatTab({ knowledgeBaseId }: { knowledgeBaseId: string }) {
+export function ChatTab({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   const [input, setInput] = React.useState("")
   const [turns, setTurns] = React.useState<ChatTurn[]>([])
-  const bottomRef = React.useRef<HTMLDivElement>(null)
+  const scrollRef = React.useRef<HTMLDivElement>(null)
+  // Acompanha o fim da conversa só enquanto o usuário está nele: rolar para cima durante o streaming solta.
+  const followRef = React.useRef(true)
 
   const mutation = useMutation({
     mutationFn: (payload: { id: string; query: string }) =>
-      askRagChat(knowledgeBaseId, { query: payload.query }),
+      streamRagChat(knowledgeBaseId, { query: payload.query }, {
+        signal: newAbortSignal(),
+        // Pode chegar de novo com os trechos da publicada: mantém o texto já recebido.
+        onChunks: (chunks) => updateTurn(payload.id, (turn) => ({ result: { ...turn.result, ...chunks } })),
+        onText: (version, text) =>
+          updateTurn(payload.id, (turn) => ({ result: turn.result && appendText(turn.result, version, text) })),
+      }),
   })
 
+  function updateTurn(id: string, change: (turn: ChatTurn) => Partial<ChatTurn>) {
+    setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...change(t) } : t)))
+  }
+
+  // Sair da tela no meio cancela a geração no servidor.
+  const abortRef = React.useRef<AbortController | null>(null)
+  function newAbortSignal() {
+    abortRef.current = new AbortController()
+    return abortRef.current.signal
+  }
+  React.useEffect(() => () => abortRef.current?.abort(), [])
+
   React.useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
+    // Rola só a conversa, não a página, e sem animação: os eventos dela pareceriam o usuário saindo do fim.
+    const el = scrollRef.current
+    if (el && followRef.current) el.scrollTop = el.scrollHeight
   }, [turns])
+
+  function handleScroll(e: React.UIEvent<HTMLDivElement>) {
+    const { scrollHeight, scrollTop, clientHeight } = e.currentTarget
+    followRef.current = scrollHeight - scrollTop - clientHeight < 80
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -505,18 +536,17 @@ function ChatTab({ knowledgeBaseId }: { knowledgeBaseId: string }) {
     if (!query || mutation.isPending) return
 
     const id = crypto.randomUUID()
+    followRef.current = true
     setTurns((prev) => [...prev, { id, query }])
     setInput("")
 
     mutation.mutate(
       { id, query },
       {
-        onSuccess: (result) => {
-          setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, result } : t)))
-        },
+        onSuccess: (result) => updateTurn(id, () => ({ result, done: true })),
         onError: (err) => {
           const message = getApiErrorMessage(err)
-          setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, error: message } : t)))
+          updateTurn(id, () => ({ error: message }))
           toast.error(message)
         },
       },
@@ -535,7 +565,7 @@ function ChatTab({ knowledgeBaseId }: { knowledgeBaseId: string }) {
         </CardDescription>
       </CardHeader>
 
-      <div className="flex-1 overflow-y-auto p-4">
+      <div ref={scrollRef} data-testid="chat-scroll" onScroll={handleScroll} className="flex-1 overflow-y-auto p-4">
         {turns.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-muted">
             <MessagesSquare className="size-8 text-muted/60" />
@@ -545,10 +575,9 @@ function ChatTab({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 
         <div className="flex flex-col gap-6">
           {turns.map((turn) => (
-            <ChatTurnView key={turn.id} turn={turn} pending={mutation.isPending && !turn.result && !turn.error} />
+            <ChatTurnView key={turn.id} turn={turn} pending={!turn.result && !turn.error} />
           ))}
         </div>
-        <div ref={bottomRef} />
       </div>
 
       <form onSubmit={handleSubmit} className="flex shrink-0 gap-2 border-t border-border p-4">
@@ -566,13 +595,26 @@ function ChatTab({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   )
 }
 
+function appendText(
+  result: NonNullable<ChatTurn["result"]>,
+  version: ChatStreamVersion,
+  text: string,
+): NonNullable<ChatTurn["result"]> {
+  const next = { ...result }
+  if (version !== "published") next.edited_answer = (next.edited_answer ?? "") + text
+  if (version !== "edited") next.published_answer = (next.published_answer ?? "") + text
+  return next
+}
+
 function ChatTurnView({ turn, pending }: { turn: ChatTurn; pending: boolean }) {
   const hasEdited = Boolean(
     turn.result && (turn.result.edited_answer || turn.result.edited.length > 0),
   )
-  const hasPublished = Boolean(
-    turn.result && (turn.result.published_answer || turn.result.published.length > 0),
-  )
+  const streaming = Boolean(turn.result && !turn.done && !turn.error)
+  const publishedPending = streaming && Boolean(turn.result?.published_pending)
+  const hasPublished =
+    publishedPending ||
+    Boolean(turn.result && (turn.result.published_answer || turn.result.published.length > 0))
   const showBoth = hasEdited && hasPublished
 
   return (
@@ -587,21 +629,18 @@ function ChatTurnView({ turn, pending }: { turn: ChatTurn; pending: boolean }) {
         </div>
       )}
 
-      {turn.error && (
-        <div className="flex items-center gap-2 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">
-          <XCircle className="size-4 shrink-0" /> {turn.error}
-        </div>
-      )}
-
       {turn.result && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] text-muted">Respondido em {turn.result.latency_ms} ms</span>
+          {turn.done && (
+            <span className="text-[11px] text-muted">Respondido em {turn.result.latency_ms} ms</span>
+          )}
           <div className={cn("grid gap-3", showBoth ? "lg:grid-cols-2" : "lg:grid-cols-1")}>
             {(showBoth || !hasPublished) && (
               <ResultColumn
                 title={showBoth ? "Rascunho" : "Resposta"}
                 chunks={turn.result.edited}
                 answer={turn.result.edited_answer}
+                waiting={streaming && !turn.result.edited_answer ? "Gerando resposta..." : undefined}
                 accent="default"
                 similarityThreshold={turn.result.similarity_threshold}
               />
@@ -611,11 +650,26 @@ function ChatTurnView({ turn, pending }: { turn: ChatTurn; pending: boolean }) {
                 title={showBoth ? "Publicado" : "Resposta"}
                 chunks={turn.result.published}
                 answer={turn.result.published_answer}
+                waiting={
+                  publishedPending
+                    ? "Buscando a versão publicada..."
+                    : streaming && !turn.result.published_answer
+                      ? showBoth
+                        ? "Aguardando o rascunho terminar..."
+                        : "Gerando resposta..."
+                      : undefined
+                }
                 accent="accent"
                 similarityThreshold={turn.result.similarity_threshold}
               />
             )}
           </div>
+        </div>
+      )}
+
+      {turn.error && (
+        <div className="flex items-center gap-2 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">
+          <XCircle className="size-4 shrink-0" /> {turn.error}
         </div>
       )}
     </div>
@@ -632,12 +686,15 @@ export function ResultColumn({
   title,
   chunks,
   answer,
+  waiting,
   accent,
   similarityThreshold,
 }: {
   title: string
   chunks: RetrievedChunk[]
   answer?: string
+  /** Aviso mostrado enquanto a resposta desta versão não começa. */
+  waiting?: string
   accent: "default" | "accent"
   similarityThreshold: number
 }) {
@@ -656,8 +713,13 @@ export function ResultColumn({
         </span>
         <span className="text-[11px] text-muted">Limiar configurado: {formatScore(similarityThreshold)}</span>
       </div>
-      {answer && <p className="text-sm text-foreground">{answer}</p>}
-      {chunks.length === 0 && <p className="text-xs text-muted">Nenhum resultado.</p>}
+      {answer && <p className="text-sm whitespace-pre-wrap text-foreground">{answer}</p>}
+      {waiting && (
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <Loader2 className="size-4 animate-spin" /> {waiting}
+        </p>
+      )}
+      {chunks.length === 0 && !waiting && <p className="text-xs text-muted">Nenhum resultado.</p>}
       {chunks.length > 0 && (
         <Button
           type="button"
