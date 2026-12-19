@@ -226,3 +226,94 @@ no mesmo banco e no mesmo Ollama. Só a `latency_ms` foi guardada; a base foi re
 - **SC-004** (queda ≥ 30%): atendido na rodada final, com margem pequena. A média da API antiga variou de
   30,2 s para 22,4 s entre as rodadas, então a variância é do tamanho da margem.
 
+## Feature 005 — comparativo de modelos
+
+**Modelo adotado na análise e no chat: `qwen3.5:9b`, sem raciocínio e com o prompt atual.** Na análise ele foi
+escolhido por exceção à regra (ver abaixo); no chat, venceu pela regra.
+
+- **Executado em**: 2026-12-18 e 2026-12-19, com `poetry run comparar-modelos analise` e `chat`. Uma medição por
+  arquivo em [`comparativo-modelos/`](comparativo-modelos/). `poetry run comparar-modelos resumo` refaz as tabelas.
+- **Ambiente**: Ollama 0.40.16 nativo no Windows, RX 7600 de 8 GB (ROCm), 32 GB de RAM.
+- **Parâmetros**: temperatura 0,2. Contexto de 16.384 tokens na análise e 8.192 no chat. Resposta da análise de até
+  3.072 tokens, ou 6.144 com raciocínio.
+- **Juiz RAGAS**: `ministral-3:8b`. As notas **não se comparam** com as das features 002 a 004, que usaram outro juiz.
+
+### Análise (3 rodadas, gabarito v2 e controle)
+
+Recall sobre as 13 violações do v2; falsos positivos no controle. Entre parênteses, mínimo e máximo.
+
+| Configuração | Recall v2 | Falsos positivos | Tempo médio / máx. (s) | Falhas (de 6) | Pela regra |
+|---|---|---|---|---|---|
+| **`qwen3.5:9b`** | **0,46** (0,46–0,46) | 2,00 (2–2) | 108 / 133 | 0 | eliminado: falsos positivos acima do `mistral` |
+| `gemma4:12b` + raciocínio | 0,33 (0,31–0,38) | 2,50 (2–3) | 276 / 439 | 1 | eliminado: falha |
+| `gemma4:12b` | 0,26 (0,15–0,31) | 1,67 (1–2) | 116 / 120 | 0 | eliminado: falsos positivos acima do `mistral` |
+| `qwen3.5:9b` + raciocínio | 0,23 (0,23–0,23) | 1,00 (1–1) | 490 / 553 | 4 | eliminado: falhas |
+| `qwen3:14b` + raciocínio | 0,15 (0,08–0,23) | 3,33 (3–4) | 315 / 605 | 1 | eliminado: falha e mais de 10 min |
+| `qwen3:14b` | 0,10 (0,08–0,15) | 1,00 (0–2) | 288 / 395 | 0 | **vencedor** |
+| `qwen2.5:7b-instruct` | 0,05 (0,00–0,08) | 2,67 (2–4) | 28 / 36 | 0 | eliminado: falsos positivos acima do `mistral` |
+| `mistral` (linha de base) | 0,04 (0,00–0,08) | 1,00 (1–1) | 49 / 98 | 1 | eliminado: falha |
+
+- **Regra definida antes da medição**: maior recall médio entre os que terminam todas as análises em menos de
+  10 min e não passam dos falsos positivos médios do `mistral`. Por ela, o vencedor seria o `qwen3:14b`.
+- **Exceção, decidida depois de ver os resultados**: foi adotado o `qwen3.5:9b`, aceitando em média 1 falso
+  positivo a mais no controle. Ele acha cerca de 4,5 vezes mais violações que o `qwen3:14b`, em menos da metade do
+  tempo. Por ter sido posterior aos dados, a escolha não vale como confirmação independente.
+- As médias só contam as análises concluídas. As 7 falhas são 6 respostas cortadas no limite de tokens e 1 estouro
+  de tempo. O raciocínio do `qwen3.5:9b` gastou o limite antes da resposta em 4 das 6 análises.
+- São só dois cenários, feitos pelo próprio projeto. As diferenças grandes são claras, mas 3 rodadas não
+  separam modelos próximos.
+
+### Prompt novo da análise (3 rodadas)
+
+| Modelo | Recall v2 atual → novo | Falsos positivos atual → novo | Adotado? |
+|---|---|---|---|
+| `qwen3.5:9b` | 0,46 → 0,36 (0,15–0,46) | 2,00 → 0,00 | não: o recall não subiu |
+| `mistral` | 0,04 → 0,05 | 1,00 → 3,33 | não: os falsos positivos aumentaram |
+
+O prompt atual foi mantido, conforme a regra. O novo continua no código (`ANALYSIS_PROMPTS`) só para o comparativo.
+
+### Chat (3 rodadas, 16 perguntas do golden v2, relatório de referência fixo)
+
+| Modelo | Faithfulness | Answer relevancy | Context precision | Context recall | Com nota | 1º token máx. | Resposta média |
+|---|---|---|---|---|---|---|---|
+| **`qwen3.5:9b`** | **0,44** (0,42–0,47) | 0,75 | 0,73 | 0,88 | 48/48 | 3,8 s | 16,4 s |
+| `mistral` | 0,38 (0,36–0,39) | 0,74 | 0,74 | 0,90 | 48/48 | 3,8 s | 9,0 s |
+| `qwen2.5:7b-instruct` | 0,35 (0,32–0,40) | 0,68 | 0,73 | 0,90 | 47/48 | 3,5 s | 11,6 s |
+| `gemma4:12b` | — | — | — | — | — | — | não cabe na GPU |
+| `qwen3:14b` | — | — | — | — | — | — | não cabe na GPU |
+
+- **Regra**: maior faithfulness média entre os que ficam inteiros na GPU junto com o `bge-m3` e começam a responder
+  em menos de 5 s. A pior rodada do `qwen3.5:9b` supera a melhor do `mistral`.
+- **Custo**: a resposta completa leva quase o dobro do tempo do `mistral`. O streaming mostra o texto desde o
+  começo, que leva o mesmo tempo nos dois.
+- Mesmo no vencedor a faithfulness é baixa: pelo juiz, menos da metade das afirmações tem apoio nos trechos.
+- **Rodadas refeitas**: na primeira medição, o `qwen3.5:9b` saiu como "não cabe" em 2 de 3 rodadas. Era defeito do
+  comparador: ao carregar o modelo do chat, o Ollama descarrega o de embeddings, que só volta na pergunta seguinte,
+  e a memória era lida antes disso. O aquecimento passou de 1 para 2 perguntas e as 8 rodadas "não cabe" (dos três
+  modelos) foram refeitas. As do `gemma4:12b` e do `qwen3:14b` deram o mesmo resultado. As demais foram mantidas.
+
+### Memória
+
+| Modelo | Análise | Chat |
+|---|---|---|
+| `mistral` | 6,6 GB, 100% na GPU | 5,5 GB, 100% na GPU |
+| `qwen2.5:7b-instruct` | 5,5 GB, 100% na GPU | 5,1 GB, 100% na GPU |
+| `qwen3.5:9b` | 6,0 GB, 100% na GPU | 5,7 GB, 100% na GPU |
+| `qwen3:14b` | 12,2 GB, 58% na GPU | 10,9 GB, 67% na GPU |
+| `gemma4:12b` | 41 de 49 camadas na GPU | 42 de 49 camadas na GPU |
+
+O `/api/ps` do Ollama informa só 1,1 GB para o `gemma4:12b`, cujo arquivo tem 8 GB. Por isso a linha dele vem do
+log do Ollama, e o `resumo` não mostra a memória dele na análise. A do `qwen3:14b` foi lida na rodada que falhou.
+
+### Critérios de sucesso
+
+| Critério | Resultado |
+|---|---|
+| SC-001: cada tarefa usa o modelo e os parâmetros configurados | atendido (`tests/test_generation_config.py`) |
+| SC-002: nenhuma análise concluída com JSON inválido; vencedor sem falhas | atendido: 0 falhas em 6 |
+| SC-003: primeira resposta do chat em menos de 5 s | atendido: pior caso 3,84 s em 48 perguntas |
+| SC-004: análises do modelo padrão em menos de 10 min | atendido: pior caso 133 s |
+| SC-005: recall ≥ 10 p.p. acima do `mistral` (não bloqueante) | atendido: +42 p.p. (0,04 → 0,46) |
+| SC-006: faithfulness ≥ a do `mistral` (não bloqueante) | atendido: 0,44 contra 0,38 |
+| SC-007: nenhum campo removido ou renomeado na API | atendido (`tests/test_openapi_contract.py`) |
+| SC-008: análises novas com o modelo registrado | atendido (`tests/test_model_name.py`) |
