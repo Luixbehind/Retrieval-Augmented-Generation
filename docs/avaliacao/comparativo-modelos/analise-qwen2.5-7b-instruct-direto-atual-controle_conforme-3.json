@@ -1,0 +1,23 @@
+{
+  "tipo": "analise",
+  "modelo": "qwen2.5:7b-instruct",
+  "think": false,
+  "prompt": "atual",
+  "cenario": "controle_conforme",
+  "rodada": 3,
+  "status": "ok",
+  "erro": null,
+  "segundos": 17.9,
+  "memoria": {
+    "total": 5472623000,
+    "gpu": 5472623000
+  },
+  "config": {
+    "model": "qwen2.5:7b-instruct",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 3072,
+    "think": false
+  },
+  "falsos_positivos": 2
+}

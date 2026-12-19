@@ -1,0 +1,30 @@
+{
+  "tipo": "analise",
+  "modelo": "qwen2.5:7b-instruct",
+  "think": false,
+  "prompt": "atual",
+  "cenario": "saudeconecta_v2",
+  "rodada": 3,
+  "status": "ok",
+  "erro": null,
+  "segundos": 34.9,
+  "memoria": {
+    "total": 5472623000,
+    "gpu": 5472623000
+  },
+  "config": {
+    "model": "qwen2.5:7b-instruct",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 3072,
+    "think": false
+  },
+  "recall": 0.07692307692307693,
+  "precisao_artigos": 0.8333333333333334,
+  "encontrados": [
+    "V12"
+  ],
+  "em_revisao": [
+    "V09"
+  ]
+}

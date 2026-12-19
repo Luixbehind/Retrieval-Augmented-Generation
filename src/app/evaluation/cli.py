@@ -18,6 +18,7 @@ from typing import Any, TextIO
 import httpx
 
 from app.core.config import settings
+from app.core.generation import analysis_generation, chat_generation
 from app.evaluation.api_client import ApiError, ApiUnavailableError, RagApiClient
 from app.evaluation.matching import compare, count_false_positives
 from app.evaluation.scenario import SCENARIOS_DIR, GoldenQuestion, list_scenarios, load_scenario
@@ -81,6 +82,7 @@ def _empty_result(name: str) -> dict[str, Any]:
         "revisao": [],
         "falsos_positivos": None,
         "ragas": None,
+        "modelo_analise": None,  # o que a API usou de fato
     }
 
 
@@ -89,6 +91,7 @@ def _evaluate(api: RagApiClient, target: Target, *, with_ragas: bool, stamp: str
     knowledge_base = api.create_knowledge_base(f"aval-{target.name}-{stamp}")
     kb_id = str(knowledge_base["id"])
     report = api.wait_report(api.analyze(kb_id, target.schema_path, target.terms_path))
+    result["modelo_analise"] = report.get("model_name")
     if report["processing_status"] != "COMPLETED":
         result.update(status="falhou", erro=report.get("error_message") or "análise não concluída")
         return result, None
@@ -221,12 +224,23 @@ def run(
     finally:
         api.close()
 
+    # Quem gera é a API, que pode ter outro ambiente. Ela informa o modelo da análise, mas não o do chat; se o da
+    # análise já difere do local, o do chat também não é confiável e fica vazio.
+    modelo_analise = next((r["modelo_analise"] for r in results if r["modelo_analise"]), None)
+    mesmo_ambiente = modelo_analise == analysis_generation().model
+    if modelo_analise and not mesmo_ambiente:
+        out.write(
+            f"aviso: a API analisou com {modelo_analise}, diferente do ambiente local; confira o CHAT_MODEL dela\n"
+        )
+
     commit = commit or _git_commit()
     payload = {
         "executado_em": now.isoformat().replace("+00:00", "Z"),
         "commit": commit,
         "config": {
             "llm_model": settings.llm_model,
+            "analysis_model": modelo_analise,
+            "chat_model": chat_generation().model if mesmo_ambiente else None,
             "embedding_model": run_metadata.get("embedding_model") or settings.embedding_model,
             "judge_model": run_metadata.get("judge_model"),
             **_retrieval_config(),

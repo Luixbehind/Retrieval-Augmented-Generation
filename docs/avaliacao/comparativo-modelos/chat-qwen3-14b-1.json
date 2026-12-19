@@ -1,0 +1,19 @@
+{
+  "tipo": "chat",
+  "modelo": "qwen3:14b",
+  "rodada": 1,
+  "juiz": "ministral-3:8b",
+  "config": {
+    "model": "qwen3:14b",
+    "num_ctx": 8192,
+    "temperature": 0.2,
+    "num_predict": null,
+    "think": false
+  },
+  "memoria": {
+    "total": 10851985651,
+    "gpu": 7252538817
+  },
+  "status": "nao_cabe",
+  "erro": null
+}

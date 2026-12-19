@@ -1,0 +1,22 @@
+{
+  "tipo": "analise",
+  "modelo": "gemma4:12b",
+  "think": true,
+  "prompt": "atual",
+  "cenario": "controle_conforme",
+  "rodada": 2,
+  "status": "falhou",
+  "erro": "a resposta do modelo atingiu o limite de 6144 tokens e ficou incompleta",
+  "segundos": 439.3,
+  "memoria": {
+    "total": 1087509625,
+    "gpu": 1087509625
+  },
+  "config": {
+    "model": "gemma4:12b",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 6144,
+    "think": true
+  }
+}

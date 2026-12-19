@@ -1,0 +1,20 @@
+{
+  "tipo": "analise",
+  "modelo": "qwen3:14b",
+  "think": false,
+  "prompt": "atual",
+  "cenario": "controle_conforme",
+  "rodada": 3,
+  "status": "ok",
+  "erro": null,
+  "segundos": 247.0,
+  "memoria": null,
+  "config": {
+    "model": "qwen3:14b",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 3072,
+    "think": false
+  },
+  "falsos_positivos": 2
+}

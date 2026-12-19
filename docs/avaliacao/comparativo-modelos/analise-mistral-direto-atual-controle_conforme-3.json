@@ -1,0 +1,23 @@
+{
+  "tipo": "analise",
+  "modelo": "mistral",
+  "think": false,
+  "prompt": "atual",
+  "cenario": "controle_conforme",
+  "rodada": 3,
+  "status": "ok",
+  "erro": null,
+  "segundos": 47.4,
+  "memoria": {
+    "total": 6582467296,
+    "gpu": 6582467296
+  },
+  "config": {
+    "model": "mistral",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 3072,
+    "think": false
+  },
+  "falsos_positivos": 1
+}

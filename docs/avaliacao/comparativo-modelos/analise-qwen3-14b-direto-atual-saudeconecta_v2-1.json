@@ -1,0 +1,28 @@
+{
+  "tipo": "analise",
+  "modelo": "qwen3:14b",
+  "think": false,
+  "prompt": "atual",
+  "cenario": "saudeconecta_v2",
+  "rodada": 1,
+  "status": "ok",
+  "erro": null,
+  "segundos": 394.8,
+  "memoria": null,
+  "config": {
+    "model": "qwen3:14b",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 3072,
+    "think": false
+  },
+  "recall": 0.07692307692307693,
+  "precisao_artigos": 0.6428571428571429,
+  "encontrados": [
+    "V08"
+  ],
+  "em_revisao": [
+    "V09",
+    "V10"
+  ]
+}

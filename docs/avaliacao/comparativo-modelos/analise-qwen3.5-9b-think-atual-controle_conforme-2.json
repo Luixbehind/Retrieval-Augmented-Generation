@@ -1,0 +1,22 @@
+{
+  "tipo": "analise",
+  "modelo": "qwen3.5:9b",
+  "think": true,
+  "prompt": "atual",
+  "cenario": "controle_conforme",
+  "rodada": 2,
+  "status": "falhou",
+  "erro": "a resposta do modelo atingiu o limite de 6144 tokens e ficou incompleta",
+  "segundos": 552.0,
+  "memoria": {
+    "total": 6021573508,
+    "gpu": 6021573508
+  },
+  "config": {
+    "model": "qwen3.5:9b",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 6144,
+    "think": true
+  }
+}

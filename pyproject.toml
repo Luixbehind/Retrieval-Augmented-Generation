@@ -39,6 +39,7 @@ start = "app.main:run"
 scrape-lgpd = "app.services.lgpd_scraper:main"
 avaliar-cenarios = "app.evaluation.cli:main"
 medir-busca = "app.evaluation.medir_busca:main"
+comparar-modelos = "app.evaluation.comparar_modelos:main"
 ingerir-lgpd = "app.services.lgpd_ingestion:main"
 
 [build-system]

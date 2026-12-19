@@ -53,6 +53,20 @@ A geração é determinística: sem mudança no `termo.md`, os arquivos gerados 
 
 Ver `docs/avaliacao/baseline.md` e o comando `poetry run avaliar-cenarios --help`.
 
+## Comparar modelos (`comparar-modelos`, feature 005)
+
+```bash
+poetry run comparar-modelos analise --client-slug tcc-avaliacao   # 8 configurações, 3 rodadas, v2 e controle
+poetry run comparar-modelos chat --client-slug tcc-avaliacao      # RAGAS e tempo até o primeiro token
+poetry run comparar-modelos resumo                                # tabelas, eliminações e vencedores
+```
+
+- Não usa a API, só o banco e o Ollama. No host, defina `OLLAMA_BASE_URL=http://localhost:11434`.
+- Leva horas. Cada rodada vira um JSON em `docs/avaliacao/comparativo-modelos/`, só com métricas; as já
+  gravadas são puladas, então dá para interromper e continuar. Para refazer uma, apague o arquivo.
+- Não use a máquina para outra tarefa pesada durante a medição: os tempos fazem parte do resultado.
+- O juiz RAGAS é sempre o `ministral-3:8b`, que não pode ser avaliado.
+
 ## Medir a busca do chat (`medir-busca`, feature 004)
 
 `saudeconecta_v2/relatorio_referencia.json` é um relatório de conformidade **fixo**, escrito à mão a partir

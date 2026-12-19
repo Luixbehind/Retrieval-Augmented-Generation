@@ -13,12 +13,15 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.core.generation import analysis_generation, chat_generation
 from app.evaluation.cli import run
 
 ACHADO_SECRETO = "TEXTO-DO-ACHADO-QUE-NAO-PODE-IR-PARA-O-TERMINAL"
 
 
 class FakeApi:
+    modelo_da_api = "modelo-da-api"
+
     """API mínima em memória que segue o fluxo da research D1."""
 
     GERADAS = [f"gerada-{i}" for i in range(1, 9)]
@@ -124,7 +127,10 @@ class FakeApi:
             "recommendations": [],
             "report_id": "r-1",
         }
-        return {"report_id": "r-1", "processing_status": "COMPLETED", "error_message": None, "result": result}
+        return {
+            "report_id": "r-1", "processing_status": "COMPLETED", "error_message": None, "result": result,
+            "model_name": self.modelo_da_api,
+        }  # fmt: skip
 
     @staticmethod
     def _run() -> dict:
@@ -225,8 +231,35 @@ def test_config_registrada_sem_valores_inventados(tmp_path: Path) -> None:
     config = json.loads(arquivos[0].read_text(encoding="utf-8"))["config"]
     assert config["judge_model"] == "qwen2.5:7b-instruct"
     assert config["embedding_model"] == "bge-m3"
-    assert set(config) >= {"llm_model", "top_k", "similarity_threshold", "candidates_per_part", "rerank_enabled"}
+    assert set(config) >= {
+        "llm_model",
+        "analysis_model",
+        "chat_model",
+        "top_k",
+        "similarity_threshold",
+        "candidates_per_part",
+        "rerank_enabled",
+    }
     assert "hybrid_weight_bm25" not in config and "hybrid_weight_vector" not in config  # obsoletas (004, FR-010)
+
+
+def test_modelo_da_analise_vem_da_api_e_divergencia_e_avisada(tmp_path: Path) -> None:
+    """Quem gera é a API, que pode ter outro ambiente: o modelo local não pode ser gravado como se fosse o dela."""
+    _, saida, arquivos = _run_cli(FakeApi(), tmp_path, "--cenarios", "saudeconecta_v2")
+
+    config = json.loads(arquivos[0].read_text(encoding="utf-8"))["config"]
+    assert config["analysis_model"] == "modelo-da-api"
+    assert config["chat_model"] is None
+    assert "modelo-da-api" in saida and "CHAT_MODEL" in saida
+
+
+def test_mesmo_modelo_na_api_mantem_o_do_chat(tmp_path: Path, monkeypatch) -> None:  # noqa: ANN001
+    monkeypatch.setattr(FakeApi, "modelo_da_api", analysis_generation().model)
+    _, saida, arquivos = _run_cli(FakeApi(), tmp_path, "--cenarios", "saudeconecta_v2")
+
+    config = json.loads(arquivos[0].read_text(encoding="utf-8"))["config"]
+    assert config["chat_model"] == chat_generation().model
+    assert "CHAT_MODEL" not in saida
 
 
 def test_terminal_nao_mostra_texto_dos_achados(tmp_path: Path) -> None:

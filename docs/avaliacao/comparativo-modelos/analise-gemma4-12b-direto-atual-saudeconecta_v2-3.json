@@ -1,0 +1,31 @@
+{
+  "tipo": "analise",
+  "modelo": "gemma4:12b",
+  "think": false,
+  "prompt": "atual",
+  "cenario": "saudeconecta_v2",
+  "rodada": 3,
+  "status": "ok",
+  "erro": null,
+  "segundos": 116.5,
+  "memoria": null,
+  "config": {
+    "model": "gemma4:12b",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 3072,
+    "think": false
+  },
+  "recall": 0.15384615384615385,
+  "precisao_artigos": 1.0,
+  "encontrados": [
+    "V08",
+    "V11"
+  ],
+  "em_revisao": [
+    "V01",
+    "V02",
+    "V05",
+    "V10"
+  ]
+}

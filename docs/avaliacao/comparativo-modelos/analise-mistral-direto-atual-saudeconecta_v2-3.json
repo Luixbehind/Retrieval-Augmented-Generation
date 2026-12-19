@@ -1,0 +1,28 @@
+{
+  "tipo": "analise",
+  "modelo": "mistral",
+  "think": false,
+  "prompt": "atual",
+  "cenario": "saudeconecta_v2",
+  "rodada": 3,
+  "status": "ok",
+  "erro": null,
+  "segundos": 67.4,
+  "memoria": {
+    "total": 6582467296,
+    "gpu": 6582467296
+  },
+  "config": {
+    "model": "mistral",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 3072,
+    "think": false
+  },
+  "recall": 0.0,
+  "precisao_artigos": 0.7,
+  "encontrados": [],
+  "em_revisao": [
+    "V10"
+  ]
+}

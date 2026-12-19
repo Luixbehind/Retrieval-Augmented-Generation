@@ -1,0 +1,67 @@
+{
+  "tipo": "chat",
+  "modelo": "qwen3.5:9b",
+  "rodada": 1,
+  "juiz": "ministral-3:8b",
+  "config": {
+    "model": "qwen3.5:9b",
+    "num_ctx": 8192,
+    "temperature": 0.2,
+    "num_predict": null,
+    "think": false
+  },
+  "memoria": {
+    "total": 5744749444,
+    "gpu": 5744749444
+  },
+  "status": "ok",
+  "erro": null,
+  "primeiro_token_s": [
+    2.83,
+    2.77,
+    3.69,
+    3.7,
+    3.76,
+    3.63,
+    3.75,
+    3.72,
+    3.8,
+    3.7,
+    3.69,
+    3.72,
+    3.7,
+    3.61,
+    3.71,
+    3.79
+  ],
+  "resposta_s": [
+    25.85,
+    13.12,
+    20.68,
+    14.03,
+    15.71,
+    18.38,
+    16.05,
+    20.6,
+    18.43,
+    19.68,
+    16.55,
+    15.89,
+    7.31,
+    13.1,
+    7.8,
+    7.44
+  ],
+  "ragas": {
+    "faithfulness": 0.42468989343989344,
+    "answer_relevancy": 0.7185409976416022,
+    "context_precision": 0.7298115078872156,
+    "context_recall": 0.875
+  },
+  "perguntas_com_nota": {
+    "faithfulness": 16,
+    "answer_relevancy": 16,
+    "context_precision": 16,
+    "context_recall": 16
+  }
+}

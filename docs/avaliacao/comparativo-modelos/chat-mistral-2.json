@@ -1,0 +1,67 @@
+{
+  "tipo": "chat",
+  "modelo": "mistral",
+  "rodada": 2,
+  "juiz": "ministral-3:8b",
+  "config": {
+    "model": "mistral",
+    "num_ctx": 8192,
+    "temperature": 0.2,
+    "num_predict": null,
+    "think": false
+  },
+  "memoria": {
+    "total": 5500336864,
+    "gpu": 5500336864
+  },
+  "status": "ok",
+  "erro": null,
+  "primeiro_token_s": [
+    2.69,
+    3.76,
+    3.67,
+    3.59,
+    3.72,
+    3.59,
+    3.73,
+    3.67,
+    3.8,
+    3.65,
+    3.71,
+    3.68,
+    3.6,
+    3.61,
+    3.67,
+    3.76
+  ],
+  "resposta_s": [
+    8.34,
+    6.98,
+    7.83,
+    7.86,
+    9.73,
+    9.35,
+    8.01,
+    7.02,
+    7.52,
+    12.18,
+    11.21,
+    9.73,
+    6.96,
+    6.52,
+    9.23,
+    8.11
+  ],
+  "ragas": {
+    "faithfulness": 0.3931051587301587,
+    "answer_relevancy": 0.753072469236528,
+    "context_precision": 0.7384920634417005,
+    "context_recall": 0.875
+  },
+  "perguntas_com_nota": {
+    "faithfulness": 16,
+    "answer_relevancy": 16,
+    "context_precision": 16,
+    "context_recall": 16
+  }
+}

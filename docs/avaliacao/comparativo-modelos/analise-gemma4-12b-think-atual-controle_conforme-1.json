@@ -1,0 +1,20 @@
+{
+  "tipo": "analise",
+  "modelo": "gemma4:12b",
+  "think": true,
+  "prompt": "atual",
+  "cenario": "controle_conforme",
+  "rodada": 1,
+  "status": "ok",
+  "erro": null,
+  "segundos": 245.1,
+  "memoria": null,
+  "config": {
+    "model": "gemma4:12b",
+    "num_ctx": 16384,
+    "temperature": 0.2,
+    "num_predict": 6144,
+    "think": true
+  },
+  "falsos_positivos": 3
+}
