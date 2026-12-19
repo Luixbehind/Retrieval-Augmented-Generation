@@ -7,13 +7,15 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import settings
+from app.core.generation import GenerationConfig
+from app.schemas.llm_output import AnalysisOutput
 from app.services import lgpd_compliance_service, lgpd_retrieval
 from app.services.lgpd_retrieval import (
+    AnswerTruncated,
     ContextOverflow,
     LawNotIngested,
     PromptTruncated,
     RetrievedProvision,
-    AnswerTruncated,
     check_generation,
     estimate_tokens,
     fit_to_budget,
@@ -127,6 +129,37 @@ def test_falhas_viram_failed_sem_relatorio_parcial(monkeypatch: pytest.MonkeyPat
     assert registros["erro"] == str(erro)
 
 
+def test_orcamento_usa_o_contexto_da_configuracao_da_analise() -> None:
+    """specs/005-rag-modelo-llm, FR-003."""
+    config = GenerationConfig(model="m", num_ctx=1000, temperature=0.2, num_predict=200)
+
+    lgpd_retrieval.check_prompt_fits("x" * 2000, config=config)
+    with pytest.raises(ContextOverflow, match="de 1000 tokens"):
+        lgpd_retrieval.check_prompt_fits("x" * 2700, config=config)
+    with pytest.raises(PromptTruncated, match="> 1000"):
+        check_generation({"prompt_eval_count": 900, "eval_count": 150}, config)
+    with pytest.raises(AnswerTruncated, match="limite de 200 tokens"):
+        check_generation({"prompt_eval_count": 10, "eval_count": 200, "done_reason": "length"}, config)
+
+
+def test_raciocinio_nao_vai_para_log_nem_relatorio(analise, monkeypatch, caplog) -> None:
+    """specs/005-rag-modelo-llm, FR-004."""
+    import logging
+
+    relatorios: list[object] = []
+    monkeypatch.setattr(
+        lgpd_compliance_service, "call_ollama_json", lambda *a, **k: {**RESPOSTA_OK, "thinking": "raciocinio-secreto"}
+    )
+    monkeypatch.setattr(
+        lgpd_compliance_service, "_finalize_completed_report", lambda db, report, **k: relatorios.append(report)
+    )
+    with caplog.at_level(logging.DEBUG):
+        _rodar()
+
+    assert len(relatorios) == 1
+    assert "raciocinio-secreto" not in caplog.text + relatorios[0].model_dump_json()
+
+
 def test_prompt_final_conferido_antes_da_chamada() -> None:
     lgpd_retrieval.check_prompt_fits("x" * 300)
     with pytest.raises(ContextOverflow, match="estimado"):
@@ -182,7 +215,7 @@ def analise(monkeypatch: pytest.MonkeyPatch):
     """Análise com banco e recuperação simulados; registra razões usadas, chamadas e o desfecho."""
     estado: dict[str, list] = {"razoes": [], "chamadas": [], "falha": [], "concluido": []}
 
-    def fake_context(db, *, schema_sql, terms_text, fixed_prompt, chars_per_token):
+    def fake_context(db, *, schema_sql, terms_text, fixed_prompt, chars_per_token, config):
         estado["razoes"].append(chars_per_token)
         return "[Art. 7º, I]\n" + "x" * 300, []
 
@@ -247,8 +280,9 @@ def test_geracao_envia_teto_de_resposta_e_sem_truncar(analise, monkeypatch: pyte
     assert analise["concluido"] == [True]
     assert enviados[0]["truncate"] is False
     assert enviados[0]["options"]["num_predict"] == settings.llm_answer_reserve_tokens
-    assert enviados[0]["format"] == "json"
-    assert enviados[0]["options"]["num_ctx"] == settings.llm_num_ctx
+    assert enviados[0]["format"] == AnalysisOutput.model_json_schema()
+    assert enviados[0]["options"]["temperature"] == settings.analysis_temperature
+    assert enviados[0]["options"]["num_ctx"] == settings.analysis_num_ctx
 
 
 def test_recusa_do_modelo_vira_erro_com_contagem_exata(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -318,7 +352,7 @@ def test_resposta_no_teto_falha(analise, monkeypatch: pytest.MonkeyPatch) -> Non
     assert analise["concluido"] == [] and "limite de" in analise["falha"][0]
 
 
-def test_so_a_analise_usa_truncate_false(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_truncate_false_so_com_strict_context(monkeypatch: pytest.MonkeyPatch) -> None:
     import json
 
     from app.services import document_processing
@@ -345,7 +379,7 @@ def test_so_a_analise_usa_truncate_false(monkeypatch: pytest.MonkeyPatch) -> Non
     call_ollama_json("/api/generate", {"model": "m", "prompt": "chat"})
     call_ollama_json("/api/generate", {"model": "m", "prompt": "análise"}, strict_context=True)
 
-    assert "truncate" not in enviados[0]  # chat e golden: comportamento anterior
+    assert "truncate" not in enviados[0]  # golden: comportamento anterior
     assert enviados[1]["truncate"] is False
     assert enviados[0]["options"]["num_ctx"] == enviados[1]["options"]["num_ctx"] == settings.llm_num_ctx
 
@@ -399,3 +433,21 @@ def test_logs_da_analise_nao_tem_conteudo_do_cliente(analise, monkeypatch, caplo
     assert "Geração da análise" in caplog.text
     for segredo in (segredo_schema, segredo_termo, segredo_relatorio):
         assert segredo not in caplog.text
+
+
+def test_texto_longo_demais_para_o_embedding_tem_erro_proprio(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Corpo e status reais do Ollama 0.40: a pergunta do chat passa primeiro pelo modelo de embeddings."""
+    import io
+    import urllib.error
+
+    from app.services import document_processing
+    from app.services.document_processing import ContextLimitExceeded, request_embedding
+
+    def fake_urlopen(request, timeout):  # noqa: ANN001, ARG001
+        corpo = b'{"error":"the input length exceeds the context length"}'
+        raise urllib.error.HTTPError(request.full_url, 500, "Internal Server Error", {}, io.BytesIO(corpo))
+
+    monkeypatch.setattr(document_processing.urllib_request, "urlopen", fake_urlopen)
+
+    with pytest.raises(ContextLimitExceeded, match="modelo de embeddings"):
+        request_embedding("pergunta")

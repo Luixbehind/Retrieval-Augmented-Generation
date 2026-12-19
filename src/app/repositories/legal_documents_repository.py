@@ -21,6 +21,7 @@ def create_legal_document(
     processing_status: LegalDocumentProcessingStatusEnum = LegalDocumentProcessingStatusEnum.PENDING,
     schema_file_name: str | None = None,
     terms_file_name: str | None = None,
+    model_name: str | None = None,
 ) -> LegalDocument:
     """Cria um novo documento legal."""
     legal_document = LegalDocument(
@@ -31,6 +32,7 @@ def create_legal_document(
         processing_status=processing_status,
         schema_file_name=schema_file_name,
         terms_file_name=terms_file_name,
+        model_name=model_name,
     )
     db.add(legal_document)
     db.flush()
@@ -107,6 +109,7 @@ def start_compliance_report(
     environment: ContentEnvironmentEnum = ContentEnvironmentEnum.EDIT,
     schema_file_name: str | None = None,
     terms_file_name: str | None = None,
+    model_name: str | None = None,
 ) -> LegalDocument:
     """Cria (e já commita) o registro PENDING que rastreia uma nova análise de conformidade,
     para que o status fique visível via polling antes mesmo do LLM ser chamado."""
@@ -120,6 +123,7 @@ def start_compliance_report(
         processing_status=LegalDocumentProcessingStatusEnum.PENDING,
         schema_file_name=schema_file_name,
         terms_file_name=terms_file_name,
+        model_name=model_name,
     )
     db.commit()
     db.refresh(legal_document)

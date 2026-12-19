@@ -67,17 +67,19 @@ Cada "reference_answer" deve:
 - Ser objetiva, mas completa o suficiente para servir de gabarito (ground truth) em uma avaliação automática de qualidade de resposta.
 
 ===== INSTRUÇÃO OBRIGATÓRIA DE FORMATO =====
-Responda APENAS com um array JSON válido, sem markdown, sem comentários e sem texto fora do array.
+Responda APENAS com um objeto JSON válido, sem markdown, sem comentários e sem texto fora do objeto.
 
 Estrutura exata do JSON:
-[
-  {{
-    "question": "string",
-    "reference_answer": "string"
-  }}
-]
+{{
+  "questions": [
+    {{
+      "question": "string",
+      "reference_answer": "string"
+    }}
+  ]
+}}
 
-LEMBRETE FINAL: escreva as perguntas e respostas em português do Brasil (pt-BR), nunca em inglês. Não inclua nenhum texto antes ou depois do array JSON."""
+LEMBRETE FINAL: escreva as perguntas e respostas em português do Brasil (pt-BR), nunca em inglês. Não inclua nenhum texto antes ou depois do objeto JSON."""
 
     ANSWER_REPORT_QUESTION = """IDIOMA OBRIGATÓRIO: PORTUGUÊS DO BRASIL (pt-BR). Não responda em inglês ou em qualquer outro idioma.
 
@@ -99,13 +101,38 @@ Responda de forma direta e objetiva. Primeiro situe o achado do relatório (cita
 LEMBRETE FINAL: responda em português do Brasil (pt-BR), nunca em inglês."""
 
 
+# Prompt "novo" (specs/005-rag-modelo-llm, FR-015): o atual mais um método de conferência. Só instruções
+# gerais: nada do gabarito dos cenários de avaliação pode aparecer aqui (há teste).
+_CRITERIOS = "Critérios:\n"
+_METODO = """Método (siga nesta ordem antes de escrever a resposta):
+1. Leia cada tabela, coluna e comentário do schema e identifique o que é dado pessoal e o que é dado pessoal sensível.
+2. Leia cada cláusula do termo e trate-a como uma promessa a ser conferida, não como um fato.
+3. Para cada promessa, procure no schema o que a confirma ou a contradiz. Promessa contradita pelo schema é ponto fora da lei.
+4. Confira também o caminho inverso: tratamento de dados que existe no schema e que o termo não informa.
+5. Verifique se as próprias cláusulas do termo contrariam algum dos trechos da LGPD fornecidos.
+
+Regras para os pontos:
+- Cada item de "points_outside_law" descreve um único problema, com a evidência concreta (tabela e coluna, ou a cláusula do termo) e o artigo violado.
+- Só aponte como fora da lei o que tiver evidência nos documentos. Informação apenas ausente vai em "recommendations".
+- Só inclua em "points_correct" o que o schema confirma, não o que o termo apenas promete.
+- Se houver algum ponto fora da lei, "overall_status" não pode ser "COMPLIANT".
+
+"""
+ANALYSIS_PROMPTS = {
+    "atual": PromptTemplates.ANALYZE_SCHEMA_TERMS_STRUCTURED,
+    "novo": PromptTemplates.ANALYZE_SCHEMA_TERMS_STRUCTURED.replace(_CRITERIOS, _METODO + _CRITERIOS),
+}
+DEFAULT_ANALYSIS_PROMPT = "atual"
+
+
 def build_structured_schema_terms_prompt(
     lgpd_context: str,
     schema_sql: str,
     terms_text: str,
+    version: str | None = None,
 ) -> str:
     """Constrói prompt para análise estruturada de schema + termo contra a LGPD."""
-    return PromptTemplates.ANALYZE_SCHEMA_TERMS_STRUCTURED.format(
+    return ANALYSIS_PROMPTS[version or DEFAULT_ANALYSIS_PROMPT].format(
         lgpd_context=lgpd_context,
         schema_sql=schema_sql,
         terms_text=terms_text,

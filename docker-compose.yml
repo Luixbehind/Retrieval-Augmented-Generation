@@ -35,6 +35,8 @@ services:
       - "host.docker.internal:host-gateway"
     env_file:
       - .env
+    # As variáveis por tarefa (ANALYSIS_*, CHAT_*, GOLDEN_*) chegam pelo env_file. Não as repita abaixo com
+    # ${VAR}: sem a variável no .env, o compose passaria um valor vazio, que significa usar o LLM_MODEL.
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432

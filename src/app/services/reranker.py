@@ -17,6 +17,8 @@ from collections.abc import Callable
 from typing import Any
 
 from app.core.config import settings
+from app.core.generation import chat_generation
+from app.services.lgpd_retrieval import estimate_tokens
 from app.services.retrieval_service import RERANK_CANDIDATES, Candidate
 
 logger = logging.getLogger(__name__)
@@ -45,20 +47,36 @@ def _post_ollama(path: str, payload: dict[str, Any], timeout: float) -> dict[str
         return json.loads(response.read().decode("utf-8"))
 
 
+# Folga para as até 20 notas em JSON e a formatação da conversa.
+_RESERVA_TOKENS = 512
+# Pior caso medido no projeto (1,56): subestimar faria o Ollama recusar o prompt e a busca perder o reranking.
+_CARACTERES_POR_TOKEN = 1.5
+
+
+def _num_ctx(texto: str) -> int:
+    """O do chat quando os dois usam o mesmo modelo e o prompt cabe: com valores diferentes o Ollama recarrega
+    o modelo a cada pergunta."""
+    chat = chat_generation()
+    cabe = estimate_tokens(texto, _CARACTERES_POR_TOKEN) + _RESERVA_TOKENS <= chat.num_ctx
+    return chat.num_ctx if chat.model == settings.reranker_model and cabe else settings.llm_num_ctx
+
+
 def _payload(pergunta: str, candidatos: list[Candidate]) -> dict[str, Any]:
     trechos = "\n\n".join(f"[c{i}] {c.content}" for i, c in enumerate(candidatos, start=1))
+    usuario = f"Pergunta: {pergunta}\n\nTrechos:\n{trechos}"
     return {
         "model": settings.reranker_model,
         "format": "json",
         "stream": False,
+        "think": False,
         # Contexto explícito, como nas demais chamadas ao Ollama (feature 003): sem ele um prompt longo é cortado
         # em silêncio pelo começo e as notas perdem a pergunta. Com `truncate: false`, o prompt que não cabe
         # falha e a busca cai na ordem da fusão (FR-012).
-        "options": {"temperature": 0, "num_ctx": settings.llm_num_ctx},
+        "options": {"temperature": 0, "num_ctx": _num_ctx(_SISTEMA + usuario)},
         "truncate": False,
         "messages": [
             {"role": "system", "content": _SISTEMA},
-            {"role": "user", "content": f"Pergunta: {pergunta}\n\nTrechos:\n{trechos}"},
+            {"role": "user", "content": usuario},
         ],
     }
 

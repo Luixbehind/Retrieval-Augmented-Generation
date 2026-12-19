@@ -55,6 +55,27 @@ def test_retrieved_chunk_so_ganha_campos_de_fusao() -> None:
     assert "similaridade" in props["score"]["description"].lower()
 
 
+def test_feature_005_so_acrescenta_ao_contrato() -> None:
+    """specs/005-rag-modelo-llm FR-008, FR-018, SC-007: endpoint de streaming e `model_name` são aditivos."""
+    api = app.openapi()
+    antes = json.loads(SNAPSHOT.with_name("openapi_antes_005.json").read_text(encoding="utf-8"))
+
+    assert set(api["paths"]) - set(antes["paths"]) == {"/api/v1/knowledge-bases/{knowledge_base_id}/rag-chat/stream"}
+    for caminho, operacoes in antes["paths"].items():
+        atual = json.loads(json.dumps(api["paths"][caminho]))
+        if caminho == "/api/v1/knowledge-bases/{knowledge_base_id}/rag-chat":
+            # Única diferença aceita (decisão do review): erros que eram 500 genérico ou corte silencioso.
+            for codigo in ("400", "503"):
+                del atual["post"]["responses"][codigo]
+        assert atual == operacoes, caminho
+    for nome, schema in antes["components"]["schemas"].items():
+        atual = json.loads(json.dumps(api["components"]["schemas"][nome]))
+        if nome == "LgpdComplianceStatusResponse":
+            assert "model_name" not in atual.get("required", [])
+            del atual["properties"]["model_name"]
+        assert atual == schema, nome
+
+
 def test_patch_config_documenta_que_o_objeto_e_substituido() -> None:
     """Review (ciclo 2): o PATCH grava o `config` inteiro; um exemplo parcial apagaria as outras chaves."""
     from app.main import app

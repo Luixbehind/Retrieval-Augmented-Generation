@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import settings
+from app.core.generation import golden_generation
 from app.models.content_environment import ContentEnvironmentEnum
 from app.models.legal_chunk import LegalChunk
 from app.models.legal_document import LegalDocumentProcessingStatusEnum
@@ -25,8 +25,10 @@ from app.repositories.knowledge_bases_repository import (
     mark_golden_dataset_failed,
 )
 from app.repositories.legal_documents_repository import get_latest_report_for_knowledge_base
+from app.schemas.llm_output import GoldenOutput, golden_schema
 from app.services.document_processing import call_ollama_json
-from app.services.llm_json import extract_json_array
+from app.services.lgpd_retrieval import check_generation
+from app.services.llm_json import InvalidLlmOutput, parse_structured
 
 logger = logging.getLogger(__name__)
 
@@ -70,41 +72,27 @@ def generate_golden_dataset(
     relatório PUBLISHED da base e já persiste cada um como golden question. O usuário pode editar
     ou excluir itens individualmente depois (endpoints existentes) antes de rodar a avaliação; se
     não mexer em nada, os itens gerados aqui já são suficientes para `POST .../evaluations/runs`."""
+    if num_questions < 1:
+        raise ValueError("a quantidade de perguntas do golden dataset deve ser pelo menos 1")
     report_context = _load_published_report_context(db, knowledge_base_id=knowledge_base_id)
     prompt = build_golden_dataset_prompt(report_context=report_context, num_questions=num_questions)
 
-    response = call_ollama_json(
-        "/api/generate",
-        {
-            "model": settings.llm_model,
-            "prompt": prompt,
-            "stream": False,
-        },
-    )
-    llm_text = str(response.get("response", "")).strip()
-    proposed_items = extract_json_array(llm_text)
+    config = golden_generation()
+    response = call_ollama_json("/api/generate", config.payload(prompt, schema=golden_schema(num_questions)))
+    check_generation(response, config)
+    items = parse_structured(str(response.get("response", "")), GoldenOutput).questions
+    if len(items) != num_questions:
+        raise InvalidLlmOutput(f"o modelo devolveu {len(items)} perguntas, mas foram pedidas {num_questions}")
 
-    created: list[dict[str, object]] = []
-    for item in proposed_items[:num_questions]:
-        if not isinstance(item, dict):
-            continue
-        question = str(item.get("question") or "").strip()
-        reference_answer = str(item.get("reference_answer") or "").strip()
-        if not question or not reference_answer:
-            continue
-        created.append(
-            create_golden_question(
-                db,
-                knowledge_base_id=knowledge_base_id,
-                question=question,
-                reference_answer=reference_answer,
-            )
+    return [
+        create_golden_question(
+            db,
+            knowledge_base_id=knowledge_base_id,
+            question=item.question,
+            reference_answer=item.reference_answer,
         )
-
-    if not created:
-        raise ValueError("LLM did not return any usable question/reference_answer pairs")
-
-    return created
+        for item in items
+    ]
 
 
 def regenerate_golden_dataset_on_publish(database_url: str, *, knowledge_base_id: UUID) -> None:

@@ -1,0 +1,2790 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RAG API",
+    "description": "API para RAG, gestão de knowledge bases, processamento de documentos e análise de conformidade LGPD.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "health",
+          "health"
+        ],
+        "summary": "Checar saúde do serviço",
+        "description": "Retorna o estado atual da aplicação para monitoramento e readiness checks.",
+        "operationId": "health_check_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Status de saúde do serviço.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Check Api V1 Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients": {
+      "get": {
+        "tags": [
+          "clients",
+          "clients"
+        ],
+        "summary": "Listar clientes",
+        "description": "Retorna todos os clientes/tenants cadastrados.",
+        "operationId": "list_clients_endpoint_api_v1_clients_get",
+        "responses": {
+          "200": {
+            "description": "Lista de clientes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "clients",
+          "clients"
+        ],
+        "summary": "Criar cliente",
+        "description": "Cria um novo cliente/tenant: provisiona um banco de dados Postgres isolado só para ele, aplica todas as migrations nele e registra o cliente. O par (slug, id) é a fonte da verdade para identificar o cliente em toda a API — o slug é a referência legível e estável usada no header X-Client-Slug em todas as chamadas tenant-scoped, o id é o identificador interno.",
+        "operationId": "create_client_endpoint_api_v1_clients_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Cliente criado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRead"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Slug already in use"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/by-slug/{slug}": {
+      "get": {
+        "tags": [
+          "clients",
+          "clients"
+        ],
+        "summary": "Consultar cliente por slug",
+        "description": "Retorna um cliente/tenant pelo slug — a referência legível e estável do cliente.",
+        "operationId": "get_client_by_slug_endpoint_api_v1_clients_by_slug__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cliente encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{client_id}": {
+      "get": {
+        "tags": [
+          "clients",
+          "clients"
+        ],
+        "summary": "Consultar cliente",
+        "description": "Retorna um cliente/tenant pelo id.",
+        "operationId": "get_client_endpoint_api_v1_clients__client_id__get",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cliente encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "clients",
+          "clients"
+        ],
+        "summary": "Remover cliente",
+        "description": "Remove (soft delete) um cliente/tenant, marcando-o como excluído sem apagar seu banco de dados.",
+        "operationId": "delete_client_endpoint_api_v1_clients__client_id__delete",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Client not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases": {
+      "get": {
+        "tags": [
+          "knowledge-bases",
+          "knowledge-bases"
+        ],
+        "summary": "Listar knowledge bases",
+        "description": "Retorna todas as knowledge bases cadastradas com suas configurações e metadados principais.",
+        "operationId": "list_knowledge_bases_endpoint_api_v1_knowledge_bases_get",
+        "parameters": [
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de knowledge bases.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "knowledge-bases",
+          "knowledge-bases"
+        ],
+        "summary": "Criar knowledge base",
+        "description": "Cria uma nova knowledge base, dentro do banco do cliente identificado pelo header X-Client-Slug.",
+        "operationId": "create_knowledge_base_api_v1_knowledge_bases_post",
+        "parameters": [
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeBaseCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Knowledge base criada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases/{knowledge_base_id}": {
+      "patch": {
+        "tags": [
+          "knowledge-bases",
+          "knowledge-bases"
+        ],
+        "summary": "Atualizar knowledge base",
+        "description": "Atualiza parcialmente os campos informados de uma knowledge base existente.",
+        "operationId": "update_knowledge_base_api_v1_knowledge_bases__knowledge_base_id__patch",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeBaseUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Knowledge base atualizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "knowledge-bases",
+          "knowledge-bases"
+        ],
+        "summary": "Remover knowledge base",
+        "description": "Remove (soft delete) uma knowledge base existente, marcando-a como excluída sem apagar os dados.",
+        "operationId": "delete_knowledge_base_api_v1_knowledge_bases__knowledge_base_id__delete",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases/{knowledge_base_id}/publish": {
+      "post": {
+        "tags": [
+          "knowledge-bases",
+          "knowledge-bases"
+        ],
+        "summary": "Publicar knowledge base",
+        "description": "Promove o conteúdo em edição (documentos e relatórios EDIT) para produção (PUBLISHED), sobrescrevendo definitivamente o conteúdo PUBLISHED anterior. O conteúdo em edição já é consultável via /rag-chat antes mesmo de publicar. Dispara em background a regeneração do golden dataset a partir do relatório recém-publicado (substitui qualquer golden question anterior, gerada ou manual, pois ela refletia a versão publicada anterior), para a aba Avaliação já vir com o que precisa para rodar.",
+        "operationId": "publish_knowledge_base_api_v1_knowledge_bases__knowledge_base_id__publish_post",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Knowledge base publicada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "409": {
+            "description": "Knowledge base has no pending changes to publish"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lgpd-compliance/analyze": {
+      "post": {
+        "tags": [
+          "lgpd-compliance",
+          "lgpd-compliance"
+        ],
+        "summary": "Iniciar análise de conformidade LGPD (background)",
+        "description": "Recebe o schema do banco de dados (.sql ou .json) e o termo de compromisso/tratamento de dados (.pdf ou .docx), extrai o texto de cada arquivo e dispara em segundo plano a comparação com a LGPD. Responde imediatamente com status PENDING e um report_id — use GET /report/{report_id}/status ou GET /knowledge-bases/{knowledge_base_id}/latest-report para acompanhar o progresso e obter o resultado estruturado quando o processing_status virar COMPLETED. O relatório fica vinculado à knowledge base informada (entra em EDIT, sujeito ao ciclo de publish dessa base).",
+        "operationId": "analyze_lgpd_compliance_api_v1_lgpd_compliance_analyze_post",
+        "parameters": [
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_analyze_lgpd_compliance_api_v1_lgpd_compliance_analyze_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Status inicial (PENDING) da análise, com o report_id para acompanhamento.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LgpdComplianceStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, empty, or unreadable file"
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "409": {
+            "description": "Knowledge base is archived"
+          },
+          "413": {
+            "description": "File exceeds the size limit"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lgpd-compliance/report/{report_id}/status": {
+      "get": {
+        "tags": [
+          "lgpd-compliance",
+          "lgpd-compliance"
+        ],
+        "summary": "Consultar status de uma análise de conformidade",
+        "description": "Consulte periodicamente enquanto processing_status for PENDING. Sobrevive à navegação/reload.",
+        "operationId": "get_compliance_report_status_api_v1_lgpd_compliance_report__report_id__status_get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LgpdComplianceStatusResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Report not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lgpd-compliance/knowledge-bases/{knowledge_base_id}/latest-report": {
+      "get": {
+        "tags": [
+          "lgpd-compliance",
+          "lgpd-compliance"
+        ],
+        "summary": "Consultar a última análise de conformidade de uma base",
+        "description": "Retorna a tentativa mais recente (PENDING/FAILED/COMPLETED) ainda ativa para a base. Use ao entrar na tela da base para retomar o acompanhamento de uma análise em andamento ou recém-concluída, mesmo após navegar para outra tela ou recarregar a página.",
+        "operationId": "get_latest_compliance_report_api_v1_lgpd_compliance_knowledge_bases__knowledge_base_id__latest_report_get",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LgpdComplianceStatusResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No report found for this knowledge base"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lgpd-compliance/report/{report_id}/download": {
+      "get": {
+        "tags": [
+          "lgpd-compliance",
+          "lgpd-compliance"
+        ],
+        "summary": "Baixar relatório de conformidade",
+        "description": "Faz o download do relatório persistido em HTML ou PDF, do banco do cliente identificado pelo header X-Client-Slug. Quando a API key estiver configurada, o cabeçalho X-API-Key é obrigatório.",
+        "operationId": "download_report_api_v1_lgpd_compliance_report__report_id__download_get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "html",
+                "pdf"
+              ],
+              "type": "string",
+              "description": "Formato do arquivo de exportação.",
+              "examples": [
+                "pdf",
+                "html"
+              ],
+              "default": "pdf",
+              "title": "Format"
+            },
+            "description": "Formato do arquivo de exportação."
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Relatório gerado com sucesso",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key."
+          },
+          "404": {
+            "description": "Report or client not found"
+          },
+          "409": {
+            "description": "Report is not ready yet"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases/{knowledge_base_id}/rag-chat": {
+      "post": {
+        "tags": [
+          "rag-chat",
+          "rag-chat"
+        ],
+        "summary": "Consultar RAG da knowledge base (chat)",
+        "description": "Executa a pergunta contra o relatório de compliance em edição (EDIT) da knowledge base — não exige que a base esteja publicada. Se já houver uma versão publicada (PUBLISHED), a mesma pergunta também é respondida contra ela, para comparação lado a lado.",
+        "operationId": "rag_chat_query_api_v1_knowledge_bases__knowledge_base_id__rag_chat_post",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RagChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resposta do rascunho e, se existir, da versão publicada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RagChatResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases/{knowledge_base_id}/golden-questions": {
+      "post": {
+        "tags": [
+          "evaluations",
+          "evaluations"
+        ],
+        "summary": "Cadastrar pergunta do golden dataset",
+        "description": "Cadastra uma pergunta de referência (com resposta esperada) usada nas avaliações RAGAS da base.",
+        "operationId": "create_golden_question_endpoint_api_v1_knowledge_bases__knowledge_base_id__golden_questions_post",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoldenQuestionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pergunta do golden dataset criada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoldenQuestionRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "evaluations",
+          "evaluations"
+        ],
+        "summary": "Listar golden dataset",
+        "description": "Lista as perguntas de referência cadastradas para a knowledge base.",
+        "operationId": "list_golden_questions_endpoint_api_v1_knowledge_bases__knowledge_base_id__golden_questions_get",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perguntas do golden dataset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoldenQuestionListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases/{knowledge_base_id}/golden-questions/generate": {
+      "post": {
+        "tags": [
+          "evaluations",
+          "evaluations"
+        ],
+        "summary": "Gerar golden dataset automaticamente",
+        "description": "Usa o LLM para propor perguntas e respostas de referência a partir do relatório de compliance PUBLISHED da knowledge base, já persistindo cada uma como golden question. As perguntas geradas ficam disponíveis para edição/remoção individual (endpoints existentes de golden-questions) antes de rodar a avaliação — mas, se nada for alterado, já são suficientes para disparar POST /evaluations/runs diretamente.",
+        "operationId": "generate_golden_dataset_endpoint_api_v1_knowledge_bases__knowledge_base_id__golden_questions_generate_post",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoldenDatasetGenerateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Perguntas do golden dataset geradas e já persistidas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoldenQuestionListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Knowledge base has no published compliance report, or the LLM returned no usable questions"
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases/{knowledge_base_id}/golden-questions/{golden_question_id}": {
+      "delete": {
+        "tags": [
+          "evaluations",
+          "evaluations"
+        ],
+        "summary": "Remover pergunta do golden dataset",
+        "description": "Remove (soft delete) uma pergunta de referência do golden dataset.",
+        "operationId": "delete_golden_question_endpoint_api_v1_knowledge_bases__knowledge_base_id__golden_questions__golden_question_id__delete",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "golden_question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Golden Question Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Golden question not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases/{knowledge_base_id}/evaluations/runs": {
+      "post": {
+        "tags": [
+          "evaluations",
+          "evaluations"
+        ],
+        "summary": "Rodar avaliação RAGAS (background)",
+        "description": "Dispara em segundo plano a avaliação do pipeline RAG (retrieval + geração) contra o conteúdo PUBLISHED da knowledge base, usando o golden dataset cadastrado. Calcula faithfulness, answer_relevancy, context_precision e context_recall via RAGAS (LLM-judge = Ollama local). Responde imediatamente com status PENDING — use GET /evaluations/runs/{run_id} para acompanhar.",
+        "operationId": "start_evaluation_run_endpoint_api_v1_knowledge_bases__knowledge_base_id__evaluations_runs_post",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Status inicial (PENDING) da avaliação, com o run_id para acompanhamento.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationRunRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Knowledge base has no golden questions"
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "evaluations",
+          "evaluations"
+        ],
+        "summary": "Listar execuções de avaliação",
+        "description": "Lista as execuções de avaliação RAGAS da knowledge base, mais recentes primeiro.",
+        "operationId": "list_evaluation_runs_endpoint_api_v1_knowledge_bases__knowledge_base_id__evaluations_runs_get",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationRunListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases/{knowledge_base_id}/evaluations/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "evaluations",
+          "evaluations"
+        ],
+        "summary": "Consultar execução de avaliação",
+        "description": "Consulte periodicamente enquanto status for PENDING/RUNNING. Traz as métricas agregadas e o detalhe por pergunta.",
+        "operationId": "get_evaluation_run_endpoint_api_v1_knowledge_bases__knowledge_base_id__evaluations_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationRunDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Evaluation run not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "tags": [
+          "root"
+        ],
+        "summary": "Verificar disponibilidade da API",
+        "description": "Retorna uma mensagem simples para confirmar que o serviço está ativo.",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Mensagem de status da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Root  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApplicableArticle": {
+        "properties": {
+          "article": {
+            "type": "string",
+            "title": "Article"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "fundamentos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fundamentos",
+            "description": "Referências dos trechos da LGPD recuperados na análise que fundamentam o artigo (ex.: 'Art. 7º, V'). Vazio em relatórios anteriores à feature 003."
+          }
+        },
+        "type": "object",
+        "required": [
+          "article",
+          "description"
+        ],
+        "title": "ApplicableArticle"
+      },
+      "Body_analyze_lgpd_compliance_api_v1_lgpd_compliance_analyze_post": {
+        "properties": {
+          "knowledge_base_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Base Id"
+          },
+          "schema_file": {
+            "type": "string",
+            "format": "binary",
+            "title": "Schema File",
+            "description": "Schema do banco de dados (.sql ou .json)"
+          },
+          "terms_file": {
+            "type": "string",
+            "format": "binary",
+            "title": "Terms File",
+            "description": "Termo de compromisso / tratamento de dados (.pdf ou .docx)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "knowledge_base_id",
+          "schema_file",
+          "terms_file"
+        ],
+        "title": "Body_analyze_lgpd_compliance_api_v1_lgpd_compliance_analyze_post"
+      },
+      "CitacaoDescartada": {
+        "properties": {
+          "article": {
+            "type": "string",
+            "title": "Article"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "inexistente",
+              "nao_recuperado"
+            ],
+            "title": "Motivo",
+            "description": "`inexistente`: não é artigo vigente da LGPD; `nao_recuperado`: existe, mas nenhum trecho dele foi recuperado para a análise."
+          }
+        },
+        "type": "object",
+        "required": [
+          "article",
+          "description",
+          "motivo"
+        ],
+        "title": "CitacaoDescartada",
+        "description": "Artigo citado pelo modelo e removido de `applicable_articles` na validação."
+      },
+      "ClientCreate": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Slug",
+            "description": "Identificador único e legível do cliente/tenant, usado como chave natural em toda a API (ex.: em referências e buscas). Apenas minúsculas, números e hífens.",
+            "examples": [
+              "acme-corp"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Nome de exibição do cliente/tenant.",
+            "examples": [
+              "Acme Corporation"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "ClientCreate",
+        "examples": [
+          {
+            "name": "Acme Corporation",
+            "slug": "acme-corp"
+          }
+        ]
+      },
+      "ClientListResponse": {
+        "properties": {
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/ClientRead"
+            },
+            "type": "array",
+            "title": "Clients"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clients"
+        ],
+        "title": "ClientListResponse"
+      },
+      "ClientRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "title": "ClientRead"
+      },
+      "EvaluationResultRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "golden_question_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Golden Question Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "generated_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated Answer"
+          },
+          "retrieved_contexts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Retrieved Contexts"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "faithfulness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faithfulness"
+          },
+          "answer_relevancy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Relevancy"
+          },
+          "context_precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Precision"
+          },
+          "context_recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Recall"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question"
+        ],
+        "title": "EvaluationResultRead"
+      },
+      "EvaluationRunDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "knowledge_base_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Base Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EvaluationRunStatusEnum"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "judge_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
+          "embedding_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model"
+          },
+          "avg_faithfulness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Faithfulness"
+          },
+          "avg_answer_relevancy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Answer Relevancy"
+          },
+          "avg_context_precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Context Precision"
+          },
+          "avg_context_recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Context Recall"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationResultRead"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "knowledge_base_id",
+          "status",
+          "environment"
+        ],
+        "title": "EvaluationRunDetail"
+      },
+      "EvaluationRunListResponse": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationRunRead"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs"
+        ],
+        "title": "EvaluationRunListResponse"
+      },
+      "EvaluationRunRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "knowledge_base_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Base Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EvaluationRunStatusEnum"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "judge_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
+          "embedding_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model"
+          },
+          "avg_faithfulness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Faithfulness"
+          },
+          "avg_answer_relevancy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Answer Relevancy"
+          },
+          "avg_context_precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Context Precision"
+          },
+          "avg_context_recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Context Recall"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "knowledge_base_id",
+          "status",
+          "environment"
+        ],
+        "title": "EvaluationRunRead"
+      },
+      "EvaluationRunStatusEnum": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "RUNNING",
+          "COMPLETED",
+          "FAILED"
+        ],
+        "title": "EvaluationRunStatusEnum"
+      },
+      "GoldenDatasetGenerateRequest": {
+        "properties": {
+          "num_questions": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 3.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Questions",
+            "description": "Quantidade de perguntas a gerar. Se omitido, usa o default da knowledge base (config.golden_dataset_size, 8 caso a base não tenha um valor configurado)."
+          }
+        },
+        "type": "object",
+        "title": "GoldenDatasetGenerateRequest"
+      },
+      "GoldenDatasetStatusEnum": {
+        "type": "string",
+        "enum": [
+          "IDLE",
+          "PENDING",
+          "COMPLETED",
+          "FAILED"
+        ],
+        "title": "GoldenDatasetStatusEnum"
+      },
+      "GoldenQuestionCreate": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Question",
+            "description": "Pergunta de referência do golden dataset.",
+            "examples": [
+              "Quais são os princípios da LGPD previstos no Art. 6º?"
+            ]
+          },
+          "reference_answer": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reference Answer",
+            "description": "Resposta esperada (ground truth) usada pelas métricas context_precision/context_recall.",
+            "examples": [
+              "O Art. 6º da LGPD prevê os princípios de finalidade, adequação, necessidade, livre acesso, qualidade dos dados, transparência, segurança, prevenção, não discriminação e responsabilização."
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "reference_answer"
+        ],
+        "title": "GoldenQuestionCreate"
+      },
+      "GoldenQuestionListResponse": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/GoldenQuestionRead"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questions"
+        ],
+        "title": "GoldenQuestionListResponse"
+      },
+      "GoldenQuestionRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "knowledge_base_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Base Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "reference_answer": {
+            "type": "string",
+            "title": "Reference Answer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "knowledge_base_id",
+          "question",
+          "reference_answer"
+        ],
+        "title": "GoldenQuestionRead"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "KnowledgeBaseCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "examples": [
+              "Base de Conhecimento - Cliente Acme"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "examples": [
+              "Documentos internos e schema de banco da Acme para análise de conformidade LGPD."
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "Categoria livre da base (ex.: 'lgpd_compliance', 'cliente', 'juridico').",
+            "examples": [
+              "cliente"
+            ]
+          },
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config",
+            "description": "Configuração de retrieval e avaliação da knowledge base. Se omitido, o banco aplica o default {'top_k': 5, 'hybrid_weight_bm25': 0.7, 'hybrid_weight_vector': 0.3, 'similarity_threshold': 0.1, 'golden_dataset_size': 8}. 'golden_dataset_size' é a quantidade padrão de perguntas geradas por POST .../golden-questions/generate quando num_questions não é informado na chamada. Chaves usadas pela busca híbrida do chat e da avaliação: 'similarity_threshold' (0 a 1; descarta só trechos achados apenas pela busca vetorial), 'candidates_per_part' (1 a 200, padrão 50: candidatos de cada busca, léxica e vetorial) e 'rerank_enabled' (padrão false: reordena os candidatos com um LLM local). 'hybrid_weight_bm25' e 'hybrid_weight_vector' são obsoletas (aceitas e ignoradas: a fusão é por posição). 'top_k' não tem efeito na busca, que devolve até 10 trechos. Valor inválido vira o padrão.",
+            "examples": [
+              {
+                "candidates_per_part": 50,
+                "golden_dataset_size": 8,
+                "rerank_enabled": false,
+                "similarity_threshold": 0.1,
+                "top_k": 5
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "KnowledgeBaseCreate",
+        "examples": [
+          {
+            "config": {
+              "candidates_per_part": 50,
+              "golden_dataset_size": 8,
+              "rerank_enabled": false,
+              "similarity_threshold": 0.1,
+              "top_k": 5
+            },
+            "description": "Documentos internos e schema de banco da Acme para análise de conformidade LGPD.",
+            "name": "Base de Conhecimento - Cliente Acme",
+            "type": "cliente"
+          }
+        ]
+      },
+      "KnowledgeBaseListResponse": {
+        "properties": {
+          "bases": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeBaseRead"
+            },
+            "type": "array",
+            "title": "Bases"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bases"
+        ],
+        "title": "KnowledgeBaseListResponse"
+      },
+      "KnowledgeBaseRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "examples": [
+              "Base de Conhecimento - Cliente Acme"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "examples": [
+              "Documentos internos e schema de banco da Acme para análise de conformidade LGPD."
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "status": {
+            "$ref": "#/components/schemas/KnowledgeBaseStatusEnum",
+            "default": "DRAFT"
+          },
+          "golden_dataset_status": {
+            "$ref": "#/components/schemas/GoldenDatasetStatusEnum",
+            "description": "Status da (re)geração em background do golden dataset: IDLE (nunca rodou), PENDING (rodando agora — evite chamar /evaluations/runs até virar COMPLETED), COMPLETED ou FAILED.",
+            "default": "IDLE"
+          },
+          "golden_dataset_error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Golden Dataset Error Message",
+            "description": "Preenchido apenas quando golden_dataset_status é FAILED."
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "id"
+        ],
+        "title": "KnowledgeBaseRead"
+      },
+      "KnowledgeBaseStatusEnum": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PUBLISHED",
+          "EDITED",
+          "ARCHIVED"
+        ],
+        "title": "KnowledgeBaseStatusEnum"
+      },
+      "KnowledgeBaseUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "examples": [
+              "Base de Conhecimento - Cliente Acme (v2)"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "examples": [
+              "Atualizada após revisão contratual de 2026."
+            ]
+          },
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config",
+            "description": "Configuração de retrieval/avaliação. O objeto enviado substitui o `config` inteiro: envie todas as chaves que devem ser mantidas (chaves ausentes voltam ao padrão da busca). Omitir o campo `config` mantém a configuração atual. Chaves usadas pela busca híbrida do chat e da avaliação: 'similarity_threshold' (0 a 1; descarta só trechos achados apenas pela busca vetorial), 'candidates_per_part' (1 a 200, padrão 50: candidatos de cada busca, léxica e vetorial) e 'rerank_enabled' (padrão false: reordena os candidatos com um LLM local). 'hybrid_weight_bm25' e 'hybrid_weight_vector' são obsoletas (aceitas e ignoradas: a fusão é por posição). 'top_k' não tem efeito na busca, que devolve até 10 trechos. Valor inválido vira o padrão.",
+            "examples": [
+              {
+                "candidates_per_part": 50,
+                "golden_dataset_size": 12,
+                "rerank_enabled": true,
+                "similarity_threshold": 0.15,
+                "top_k": 5
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "KnowledgeBaseUpdate",
+        "examples": [
+          {
+            "config": {
+              "golden_dataset_size": 12,
+              "rerank_enabled": true,
+              "similarity_threshold": 0.15
+            },
+            "description": "Atualizada após revisão contratual de 2026."
+          }
+        ]
+      },
+      "LgpdComplianceResponse": {
+        "properties": {
+          "overall_status": {
+            "type": "string",
+            "title": "Overall Status"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "points_correct": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Points Correct"
+          },
+          "points_outside_law": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Points Outside Law"
+          },
+          "applicable_articles": {
+            "items": {
+              "$ref": "#/components/schemas/ApplicableArticle"
+            },
+            "type": "array",
+            "title": "Applicable Articles"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Risks"
+          },
+          "recommendations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recommendations"
+          },
+          "citacoes_descartadas": {
+            "items": {
+              "$ref": "#/components/schemas/CitacaoDescartada"
+            },
+            "type": "array",
+            "title": "Citacoes Descartadas",
+            "description": "Citações de artigos removidas na validação. Vazio em relatórios anteriores à feature 003."
+          },
+          "report_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Id",
+            "description": "Identificador do relatório persistido para download."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "overall_status",
+          "summary",
+          "points_correct",
+          "points_outside_law",
+          "applicable_articles",
+          "risks",
+          "recommendations"
+        ],
+        "title": "LgpdComplianceResponse"
+      },
+      "LgpdComplianceStatusResponse": {
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "title": "Report Id"
+          },
+          "processing_status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "COMPLETED",
+              "FAILED"
+            ],
+            "title": "Processing Status"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message",
+            "description": "Preenchido apenas quando processing_status é FAILED."
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LgpdComplianceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Preenchido apenas quando processing_status é COMPLETED."
+          },
+          "schema_file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema File Name",
+            "description": "Nome do arquivo de schema enviado nesta análise."
+          },
+          "terms_file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms File Name",
+            "description": "Nome do arquivo de termo de compromisso enviado nesta análise."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "report_id",
+          "processing_status"
+        ],
+        "title": "LgpdComplianceStatusResponse",
+        "description": "Status de uma análise de conformidade LGPD, rodando em background."
+      },
+      "RagChatRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Query",
+            "description": "Texto da pergunta a ser buscada via retrieval híbrido, nas versões da base.",
+            "examples": [
+              "Quais dados pessoais a tabela de usuários armazena e por quanto tempo?"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "RagChatRequest",
+        "description": "Pergunta enviada ao chat de consulta RAG de uma knowledge base."
+      },
+      "RagChatResponse": {
+        "properties": {
+          "similarity_threshold": {
+            "type": "number",
+            "title": "Similarity Threshold",
+            "description": "Similaridade de cosseno mínima: descarta só trechos achados apenas pela busca vetorial; trechos achados pela busca léxica permanecem mesmo abaixo dele."
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms",
+            "description": "Tempo total de processamento da consulta, em milissegundos."
+          },
+          "edited": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievedChunk"
+            },
+            "type": "array",
+            "title": "Edited",
+            "description": "Trechos recuperados do conteúdo em edição (EDIT)"
+          },
+          "edited_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Answer",
+            "description": "Resposta gerada a partir do conteúdo em edição"
+          },
+          "published": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievedChunk"
+            },
+            "type": "array",
+            "title": "Published",
+            "description": "Trechos recuperados do conteúdo publicado (PUBLISHED), se houver"
+          },
+          "published_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Answer",
+            "description": "Resposta gerada a partir do conteúdo publicado, se houver"
+          }
+        },
+        "type": "object",
+        "required": [
+          "similarity_threshold",
+          "latency_ms",
+          "edited"
+        ],
+        "title": "RagChatResponse",
+        "description": "Resposta do chat: sempre traz o resultado do rascunho (EDIT, nunca exige publicação) e,\nquando existir uma versão publicada, também traz o resultado da PUBLISHED para comparação."
+      },
+      "RetrievedChunk": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Chunk ID"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content",
+            "description": "Chunk content (LGPD)"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Document title (Cliente)"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "description": "Document summary (Cliente)"
+          },
+          "article": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article",
+            "description": "Article reference (LGPD)"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section",
+            "description": "Section reference (LGPD)"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "description": "Similaridade de cosseno (0 a 1) entre a pergunta e o trecho. Vem também nos trechos achados só pela busca léxica, que podem ficar abaixo do similarity_threshold. A ordem da lista é a da fusão (ou do reranker), não a deste campo."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Source: LGPD or Cliente"
+          },
+          "fusion_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fusion Score",
+            "description": "Score da combinação por posição das buscas léxica e vetorial (Reciprocal Rank Fusion, k=60). Só é comparável dentro da mesma resposta."
+          },
+          "origem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lexica",
+                  "vetorial",
+                  "ambas"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origem",
+            "description": "Parte da busca híbrida que encontrou o trecho: lexica, vetorial ou ambas."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "score",
+          "source"
+        ],
+        "title": "RetrievedChunk",
+        "description": "Trecho recuperado, com metadados de origem e relevância."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "root",
+      "description": "Endpoints de verificação básica da API."
+    },
+    {
+      "name": "health",
+      "description": "Checagem de saúde do serviço."
+    },
+    {
+      "name": "clients",
+      "description": "Provisionamento e gestão de clientes/tenants, cada um com seu próprio banco isolado."
+    },
+    {
+      "name": "knowledge-bases",
+      "description": "Criação, listagem e atualização de knowledge bases."
+    },
+    {
+      "name": "knowledge-documents",
+      "description": "Upload, listagem, consulta de status e remoção lógica de documentos de knowledge base."
+    },
+    {
+      "name": "lgpd-compliance",
+      "description": "Análise de conformidade LGPD e exportação de relatórios persistidos."
+    },
+    {
+      "name": "queries",
+      "description": "Consulta RAG híbrida para LGPD e knowledge bases de cliente."
+    }
+  ]
+}

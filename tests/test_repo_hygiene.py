@@ -107,12 +107,12 @@ def test_codigo_morto_removido(identifier: str) -> None:
     assert not occurrences, f"`{identifier}` ainda aparece em: {occurrences}"
 
 
-def test_sanitizacao_de_json_existe_so_no_modulo_compartilhado() -> None:
-    occurrences = {
-        path.relative_to(SRC_DIR).as_posix() for path, text in _source_files().items() if "_INVALID_JSON_ESCAPE" in text
-    }
+def test_nao_ha_conserto_heuristico_de_json() -> None:
+    """A 001 concentrou a sanitização num módulo; a 005 (FR-006) a removeu: a saída é pedida por schema."""
+    heuristicas = ("_INVALID_JSON_ESCAPE", "extract_json_object", "extract_json_array")
+    occurrences = [path.name for path, text in _source_files().items() if any(h in text for h in heuristicas)]
 
-    assert occurrences == {"app/services/llm_json.py"}
+    assert not occurrences
 
 
 def test_nltk_nao_e_dependencia() -> None:

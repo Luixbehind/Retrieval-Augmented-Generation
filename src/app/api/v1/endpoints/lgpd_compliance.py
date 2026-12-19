@@ -33,8 +33,8 @@ from app.services.lgpd_compliance_service import (
     build_readable_report_pdf,
     get_report_sections_by_id,
     run_lgpd_compliance_analysis,
-    start_lgpd_compliance_analysis,
     slugify_report_name,
+    start_lgpd_compliance_analysis,
 )
 
 router = APIRouter(prefix="/lgpd-compliance", tags=["lgpd-compliance"])
@@ -125,6 +125,7 @@ def _legal_document_to_status_response(document: LegalDocument) -> LgpdComplianc
         result=result,
         schema_file_name=document.schema_file_name,
         terms_file_name=document.terms_file_name,
+        model_name=document.model_name,
     )
 
 

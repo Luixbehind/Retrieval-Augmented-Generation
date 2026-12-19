@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from app.legal.articles import parse_citation
 from app.schemas.lgpd_compliance import LgpdComplianceResponse
 from app.services.lgpd_compliance_service import parse_llm_report, validate_applicable_articles
@@ -126,7 +128,7 @@ def test_campos_calculados_nao_vem_do_llm() -> None:
         "citacoes_descartadas": [{"article": "x", "description": "y", "motivo": "inexistente"}],
     }
 
-    relatorio = parse_llm_report(payload)
+    relatorio = parse_llm_report(json.dumps(payload))
 
     assert relatorio.applicable_articles[0].fundamentos == []
     assert relatorio.citacoes_descartadas == []

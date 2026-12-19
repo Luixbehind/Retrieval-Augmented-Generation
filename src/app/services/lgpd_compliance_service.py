@@ -14,7 +14,8 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import settings
+from app.core.generation import GenerationConfig, analysis_generation
+from app.legal.articles import parse_citations
 from app.models.legal_chunk import LegalChunk
 from app.models.legal_document import LegalDocument, LegalDocumentProcessingStatusEnum
 from app.prompts.lgpd_analysis import build_structured_schema_terms_prompt
@@ -26,44 +27,29 @@ from app.repositories.legal_documents_repository import (
     save_compliance_report_chunks,
     start_compliance_report,
 )
-from app.legal.articles import parse_citations
 from app.schemas.lgpd_compliance import ApplicableArticle, CitacaoDescartada, LgpdComplianceResponse
+from app.schemas.llm_output import AnalysisOutput
 from app.services.document_processing import ContextLimitExceeded, call_ollama_json, request_embeddings_batch
 from app.services.lgpd_retrieval import (
+    DEFAULT_CHARS_PER_TOKEN,
     PromptTruncated,
     RetrievedProvision,
-    DEFAULT_CHARS_PER_TOKEN,
     build_legal_context,
     check_generation,
     check_prompt_fits,
     ingested_index,
 )
-from app.services.llm_json import extract_json_object
+from app.services.llm_json import parse_structured
 
 logger = logging.getLogger(__name__)
 
-# Campos que o serviço calcula (feature 003): ignorados se vierem do LLM.
-_COMPUTED_REPORT_FIELDS = {"report_id", "citacoes_descartadas"}
-_COMPUTED_ARTICLE_FIELDS = {"fundamentos"}
 
+def parse_llm_report(raw: str) -> LgpdComplianceResponse:
+    """Valida a saída do LLM (schema `AnalysisOutput`) e a converte no relatório da API.
 
-def parse_llm_report(payload: dict) -> LgpdComplianceResponse:
-    """Valida o JSON do LLM descartando campos que o schema não conhece (FR-014 da 002).
-
-    Modelos locais às vezes acrescentam chaves (ex.: `additional_information`); o schema público continua
-    com extra="forbid", então os extras são removidos aqui. Campo obrigatório ausente ou de tipo errado
-    continua falhando. `report_id` nunca vem do LLM: é definido ao persistir o relatório.
-    """
-    known = set(LgpdComplianceResponse.model_fields) - _COMPUTED_REPORT_FIELDS
-    cleaned = {key: value for key, value in payload.items() if key in known}
-    articles = cleaned.get("applicable_articles")
-    if isinstance(articles, list):
-        article_fields = set(ApplicableArticle.model_fields) - _COMPUTED_ARTICLE_FIELDS
-        cleaned["applicable_articles"] = [
-            {key: value for key, value in item.items() if key in article_fields} if isinstance(item, dict) else item
-            for item in articles
-        ]
-    return LgpdComplianceResponse.model_validate(cleaned)
+    Os campos calculados pelo serviço (`fundamentos`, `citacoes_descartadas`, `report_id`) não fazem parte da
+    saída pedida: se vierem, são ignorados."""
+    return LgpdComplianceResponse.model_validate(parse_structured(raw, AnalysisOutput).model_dump())
 
 
 def validate_applicable_articles(
@@ -314,6 +300,7 @@ def start_lgpd_compliance_analysis(
     knowledge_base_id: UUID,
     schema_file_name: str,
     terms_file_name: str,
+    config: GenerationConfig | None = None,
 ) -> LegalDocument:
     """Cria (síncrono, rápido, sem chamar o LLM) o registro PENDING que rastreia a análise.
     Chame isso na própria requisição HTTP, depois dispare `run_lgpd_compliance_analysis`
@@ -329,6 +316,7 @@ def start_lgpd_compliance_analysis(
         version="report-v1",
         schema_file_name=schema_file_name,
         terms_file_name=terms_file_name,
+        model_name=(config or analysis_generation()).model,
     )
 
 
@@ -337,45 +325,45 @@ _RATIO_SAFETY = 0.95
 
 
 def _generate_report_response(
-    db: Session, *, schema_sql: str, terms_text: str
+    db: Session, *, schema_sql: str, terms_text: str, config: GenerationConfig, prompt_version: str | None = None
 ) -> tuple[dict, list[RetrievedProvision], dict[str, set[str]]]:
     """Monta o prompt com os trechos recuperados e gera a resposta sem nenhum corte silencioso (FR-004).
 
     O orçamento é dividido por estimativa; o modelo dá a contagem exata (recusa com `truncate: false` ou
     `prompt_eval_count`). Se a estimativa errou para menos (ex.: SQL denso), refaz uma vez com a razão
     caracteres/token real; se ainda não couber, a análise falha com a contagem do modelo."""
-    template = build_structured_schema_terms_prompt(lgpd_context="", schema_sql="", terms_text="")
+    template = build_structured_schema_terms_prompt(
+        lgpd_context="", schema_sql="", terms_text="", version=prompt_version
+    )
     ingested = ingested_index(db)
     chars_per_token = DEFAULT_CHARS_PER_TOKEN
     for attempt in (1, 2):
         lgpd_context, retrieved = build_legal_context(
-            db, schema_sql=schema_sql, terms_text=terms_text, fixed_prompt=template, chars_per_token=chars_per_token
+            db,
+            schema_sql=schema_sql,
+            terms_text=terms_text,
+            fixed_prompt=template,
+            chars_per_token=chars_per_token,
+            config=config,
         )
         prompt = build_structured_schema_terms_prompt(
-            lgpd_context=lgpd_context, schema_sql=schema_sql, terms_text=terms_text
+            lgpd_context=lgpd_context, schema_sql=schema_sql, terms_text=terms_text, version=prompt_version
         )
-        check_prompt_fits(prompt, chars_per_token)
+        check_prompt_fits(prompt, chars_per_token, config)
         db.rollback()  # não segura transação (nem lock em lgpd_provisions) durante a geração, que leva minutos
         try:
             response = call_ollama_json(
                 "/api/generate",
-                {
-                    "model": settings.llm_model,
-                    "prompt": prompt,
-                    "stream": False,
-                    # JSON garantido pelo Ollama: sem isso o mistral às vezes devolve JSON inválido (medido).
-                    "format": "json",
-                    "options": {"num_predict": settings.llm_answer_reserve_tokens},
-                },
+                config.payload(prompt, schema=AnalysisOutput.model_json_schema()),
                 strict_context=True,
             )
-            check_generation(response)
+            check_generation(response, config)
             logger.info(
                 "Geração da análise: %s tokens de prompt, %s de resposta (teto %d), contexto %d",
                 response.get("prompt_eval_count"),
                 response.get("eval_count"),
-                settings.llm_answer_reserve_tokens,
-                settings.llm_num_ctx,
+                config.num_predict,
+                config.num_ctx,
             )
             return response, retrieved, ingested
         except (ContextLimitExceeded, PromptTruncated) as exc:
@@ -394,18 +382,25 @@ def run_lgpd_compliance_analysis(
     schema_sql: str,
     terms_text: str,
     knowledge_base_id: UUID,
+    config: GenerationConfig | None = None,
+    prompt_version: str | None = None,
 ) -> None:
     """Executa a chamada bloqueante ao LLM e finaliza o LegalDocument PENDING. Roda via
     BackgroundTasks com sua própria engine/sessão, já que a sessão da requisição HTTP não
-    existe mais quando esta função é chamada."""
+    existe mais quando esta função é chamada. `config` e `prompt_version` só são passados pelo comparativo de
+    modelos (specs/005-rag-modelo-llm)."""
     engine = create_engine(database_url, pool_pre_ping=True)
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     db = session_factory()
     try:
-        response, retrieved, ingested = _generate_report_response(db, schema_sql=schema_sql, terms_text=terms_text)
-        llm_text = str(response.get("response", "")).strip()
-        payload = extract_json_object(llm_text)
-        report = validate_applicable_articles(parse_llm_report(payload), retrieved, ingested)
+        response, retrieved, ingested = _generate_report_response(
+            db,
+            schema_sql=schema_sql,
+            terms_text=terms_text,
+            config=config or analysis_generation(),
+            prompt_version=prompt_version,
+        )
+        report = validate_applicable_articles(parse_llm_report(str(response.get("response", ""))), retrieved, ingested)
         logger.info(
             "Análise LGPD: %d artigos mantidos, %d citações descartadas",
             len(report.applicable_articles),

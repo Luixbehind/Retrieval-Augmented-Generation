@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.generation import GenerationConfig, analysis_generation
 from app.models.lgpd_provision import LgpdProvision
 from app.services.document_processing import request_embeddings_batch
 
@@ -258,6 +259,12 @@ def _not_ingested_message() -> str:
     return "a LGPD não está ingerida no banco deste cliente: rode o comando `ingerir-lgpd` e refaça a análise"
 
 
+def _limits(config: GenerationConfig | None) -> tuple[int, int]:
+    """Contexto e reserva para a resposta da análise (a configurada, se nenhuma for passada)."""
+    config = config or analysis_generation()
+    return config.num_ctx, config.num_predict or 0
+
+
 def build_legal_context(
     session: Session,
     *,
@@ -265,6 +272,7 @@ def build_legal_context(
     terms_text: str,
     fixed_prompt: str,
     chars_per_token: float = DEFAULT_CHARS_PER_TOKEN,
+    config: GenerationConfig | None = None,
 ) -> tuple[str, list[RetrievedProvision]]:
     """Contexto jurídico para o prompt e os trechos escolhidos.
 
@@ -275,12 +283,12 @@ def build_legal_context(
     if count_ingested(session) == 0:
         raise LawNotIngested(_not_ingested_message())
 
-    num_ctx = settings.llm_num_ctx
+    num_ctx, reserve = _limits(config)
     fixed_tokens = estimate_tokens(f"{fixed_prompt}{schema_sql}{terms_text}", chars_per_token)
-    budget = num_ctx - fixed_tokens - settings.llm_answer_reserve_tokens
+    budget = num_ctx - fixed_tokens - reserve
     overflow = ContextOverflow(
         "o conteúdo de schema + termo excede o contexto do modelo "
-        f"(estimado {fixed_tokens + settings.llm_answer_reserve_tokens} de {num_ctx} tokens, "
+        f"(estimado {fixed_tokens + reserve} de {num_ctx} tokens, "
         "sem espaço para os trechos da LGPD); reduza o schema ou o termo"
     )
     if budget <= 0:
@@ -307,33 +315,37 @@ def build_legal_context(
     return format_legal_context(selected), selected
 
 
-def check_prompt_fits(prompt: str, chars_per_token: float = DEFAULT_CHARS_PER_TOKEN) -> None:
+def check_prompt_fits(
+    prompt: str, chars_per_token: float = DEFAULT_CHARS_PER_TOKEN, config: GenerationConfig | None = None
+) -> None:
     """Conferência estimada do prompt final, antes da chamada (evita uma chamada fadada a falhar)."""
-    estimated = estimate_tokens(prompt, chars_per_token) + settings.llm_answer_reserve_tokens
-    if estimated > settings.llm_num_ctx:
+    num_ctx, reserve = _limits(config)
+    estimated = estimate_tokens(prompt, chars_per_token) + reserve
+    if estimated > num_ctx:
         raise ContextOverflow(
-            f"o prompt excede o contexto do modelo (estimado {estimated} de {settings.llm_num_ctx} tokens); "
+            f"o prompt excede o contexto do modelo (estimado {estimated} de {num_ctx} tokens); "
             "reduza o schema ou o termo"
         )
 
 
-def check_generation(response: dict) -> None:
+def check_generation(response: dict, config: GenerationConfig | None = None) -> None:
     """Conferência exata pós-geração (contagens do modelo).
 
     - prompt + resposta acima do contexto: o Ollama deslocou o contexto e descartou o início do prompt
       em silêncio durante a geração;
     - `done_reason == "length"`: a resposta atingiu o teto (`num_predict`) e está incompleta.
     """
+    num_ctx, reserve = _limits(config)
     prompt_tokens = response.get("prompt_eval_count")
     answer_tokens = response.get("eval_count")
     if isinstance(prompt_tokens, int) and isinstance(answer_tokens, int):
-        if prompt_tokens + answer_tokens > settings.llm_num_ctx:
+        if prompt_tokens + answer_tokens > num_ctx:
             raise PromptTruncated(
                 f"o contexto do modelo foi excedido durante a geração ({prompt_tokens} tokens de prompt + "
-                f"{answer_tokens} de resposta > {settings.llm_num_ctx}); o início do prompt foi descartado",
+                f"{answer_tokens} de resposta > {num_ctx}); o início do prompt foi descartado",
                 prompt_tokens=prompt_tokens,
             )
     if response.get("done_reason") == "length":
         raise AnswerTruncated(
-            f"a resposta do modelo atingiu o limite de {settings.llm_answer_reserve_tokens} tokens e ficou incompleta"
+            f"a resposta do modelo atingiu o limite de {reserve or num_ctx} tokens e ficou incompleta"
         )

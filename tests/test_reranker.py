@@ -98,6 +98,7 @@ def test_payload_usa_json_temperatura_zero_e_modelo_da_config(monkeypatch: pytes
     assert payload["options"]["temperature"] == 0
     # contexto explícito, como nas outras chamadas ao Ollama: sem ele o prompt longo seria cortado em silêncio
     assert payload["options"]["num_ctx"] == settings.llm_num_ctx
+    assert payload["think"] is False  # omitido, alguns modelos raciocinam e estouram o tempo
     assert payload["truncate"] is False  # prompt grande demais falha e cai na ordem da fusão
     assert timeout == 7.5
     assert PERGUNTA in payload["messages"][-1]["content"]
@@ -158,3 +159,17 @@ def test_notas_nao_finitas_contam_como_ausentes() -> None:
     resultado = reranker.rerank(PERGUNTA, _candidatos(4), post=post)
 
     assert _ids(resultado) == ["id-2", "id-1", "id-3", "id-4"]
+
+
+def test_contexto_igual_ao_do_chat_quando_o_modelo_e_o_mesmo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`num_ctx` diferente faria o Ollama recarregar o modelo a cada pergunta (specs/005-rag-modelo-llm)."""
+    monkeypatch.setattr(settings, "chat_num_ctx", 8192)
+    monkeypatch.setattr(settings, "llm_num_ctx", 16384)
+    monkeypatch.setattr(settings, "chat_model", "outro")
+    assert reranker._num_ctx("curto") == 16384
+
+    monkeypatch.setattr(settings, "chat_model", settings.reranker_model)
+    assert reranker._num_ctx("curto") == 8192
+    # Prompt que não cabe no contexto do chat: melhor recarregar o modelo do que perder o reranking.
+    # A conta usa o pior caso medido (1,56 caractere por token), não a média.
+    assert reranker._num_ctx("x" * 18_000) == 16384

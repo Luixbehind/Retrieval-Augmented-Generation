@@ -11,6 +11,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
+from app.core.generation import judge_model
 from app.models.content_environment import ContentEnvironmentEnum
 from app.models.knowledge_base import KnowledgeBase
 from app.repositories.evaluations_repository import (
@@ -22,7 +23,8 @@ from app.repositories.evaluations_repository import (
     mark_evaluation_run_running,
 )
 from app.services.answer_generation import generate_report_answer
-from app.services.document_processing import normalize_embedding, request_embedding
+from app.services.document_processing import ContextLimitExceeded, normalize_embedding, request_embedding
+from app.services.lgpd_retrieval import AnswerTruncated, PromptTruncated
 from app.services.retrieval_service import RetrievalService, retrieval_params
 
 RAGAS_METRIC_NAMES = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
@@ -35,7 +37,7 @@ def start_evaluation_run(db: Session, *, knowledge_base_id: UUID) -> dict[str, o
     return create_evaluation_run(
         db,
         knowledge_base_id=knowledge_base_id,
-        judge_model=settings.ragas_judge_model or settings.llm_model,
+        judge_model=judge_model(),
         embedding_model=settings.embedding_model,
     )
 
@@ -87,7 +89,7 @@ def _run_ragas(rows: list[dict[str, object]]) -> list[dict[str, float | None]]:
             run_config = RunConfig(timeout=1800, max_workers=1)
 
             judge_llm = ChatOllama(
-                model=settings.ragas_judge_model or settings.llm_model, base_url=settings.ollama_base_url
+                model=judge_model(), base_url=settings.ollama_base_url, num_ctx=settings.ragas_judge_num_ctx
             )
             judge_embeddings = OllamaEmbeddings(model=settings.embedding_model, base_url=settings.ollama_base_url)
 
@@ -149,10 +151,14 @@ def run_evaluation(database_url: str, *, evaluation_run_id: UUID, knowledge_base
         golden_questions = list_golden_questions(db, knowledge_base_id=knowledge_base_id)
 
         prepared_rows: list[dict[str, object]] = []
-        for golden_question in golden_questions:
-            answer, contexts, latency_ms = _retrieve_and_answer(
-                db, knowledge_base_id=knowledge_base_id, question=golden_question["question"]
-            )
+        for number, golden_question in enumerate(golden_questions, start=1):
+            try:
+                answer, contexts, latency_ms = _retrieve_and_answer(
+                    db, knowledge_base_id=knowledge_base_id, question=golden_question["question"]
+                )
+            except (ContextLimitExceeded, PromptTruncated, AnswerTruncated) as exc:
+                # Sem esta pergunta a média mudaria em silêncio: a avaliação falha e diz qual ajustar.
+                raise RuntimeError(f"pergunta {number} de {len(golden_questions)}: {exc}") from exc
             prepared_rows.append(
                 {
                     "golden_question_id": golden_question["id"],

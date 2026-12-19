@@ -58,3 +58,6 @@ class LgpdComplianceStatusResponse(BaseModel):
     terms_file_name: str | None = Field(
         default=None, description="Nome do arquivo de termo de compromisso enviado nesta análise."
     )
+    model_name: str | None = Field(
+        default=None, description="Modelo usado na análise. Vazio em relatórios anteriores à feature 005."
+    )

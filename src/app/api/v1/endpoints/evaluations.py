@@ -33,12 +33,14 @@ from app.schemas.evaluation import (
     GoldenQuestionListResponse,
     GoldenQuestionRead,
 )
+from app.services.document_processing import OllamaModelError
 from app.services.evaluation_service import run_evaluation, start_evaluation_run
 from app.services.golden_dataset_service import (
     DEFAULT_NUM_QUESTIONS,
     NoPublishedReportError,
     generate_golden_dataset,
 )
+from app.services.lgpd_retrieval import AnswerTruncated, PromptTruncated
 
 router = APIRouter(prefix="/knowledge-bases/{knowledge_base_id}", tags=["evaluations"])
 
@@ -139,9 +141,14 @@ async def generate_golden_dataset_endpoint(
     except NoPublishedReportError as exc:
         mark_golden_dataset_failed(db, knowledge_base_id=knowledge_base_id, error_message=str(exc))
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    except ValueError as exc:
+    except (ValueError, PromptTruncated, AnswerTruncated, OllamaModelError) as exc:
         mark_golden_dataset_failed(db, knowledge_base_id=knowledge_base_id, error_message=str(exc))
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        # Sem isto a tela mostraria a geração em andamento para sempre.
+        db.rollback()
+        mark_golden_dataset_failed(db, knowledge_base_id=knowledge_base_id, error_message=str(exc))
+        raise
 
     mark_golden_dataset_completed(db, knowledge_base_id=knowledge_base_id)
     return GoldenQuestionListResponse(questions=[GoldenQuestionRead.model_validate(item) for item in created])

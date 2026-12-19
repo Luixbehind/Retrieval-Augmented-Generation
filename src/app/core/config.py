@@ -21,15 +21,33 @@ class Settings(BaseSettings):
     # padrão (4–8 mil tokens) e trunca prompts maiores em silêncio. 16.384 cabe na VRAM de 8 GB com o
     # mistral Q4 (feature 003).
     llm_num_ctx: int = 16384
+    # Modelo e parâmetros por tarefa (specs/005-rag-modelo-llm). Variável de modelo vazia usa `llm_model`.
+    # Padrões da análise e do chat: os vencedores do comparativo em docs/avaliacao/baseline.md.
+    analysis_model: str | None = "qwen3.5:9b"
+    analysis_num_ctx: int = 16384
+    analysis_temperature: float = 0.2
+    # Raciocínio antes da resposta: só em modelos com esse modo (nos demais a análise falha).
+    analysis_think: bool = False
+    chat_model: str | None = "qwen3.5:9b"
+    # 8.192: o modelo do chat divide a VRAM com o de embeddings; maior, os dois se alternam na GPU.
+    chat_num_ctx: int = 8192
+    chat_temperature: float = 0.2
+    golden_model: str | None = None
+    golden_num_ctx: int = 16384
+    golden_temperature: float = 0.2
     # Teto da resposta da análise (num_predict) e reserva no orçamento: maior resposta medida na
     # avaliação da 003 foi 1.667 tokens; 3.072 dá folga (decisão do usuário: ajustar pelo medido).
     llm_answer_reserve_tokens: int = 3072
+    # O mesmo teto quando o raciocínio está ligado: os tokens do raciocínio também contam.
+    analysis_think_reserve_tokens: int = 6144
     # Recuperação de trechos da LGPD na análise: melhores por parte da entrada e teto total.
     lgpd_provisions_per_part: int = 3
     lgpd_max_provisions: int = 60
     # Modelo usado como LLM-judge nas avaliações RAGAS. Se não definido, cai no mesmo llm_model
     # de produção — mas usar um modelo diferente evita o viés do modelo se autoavaliar.
     ragas_judge_model: str | None = None
+    # Sem contexto explícito o Ollama corta em silêncio os prompts longos do juiz.
+    ragas_judge_num_ctx: int = 8192
     # Reranking opcional da busca híbrida do chat (feature 004, desligado por padrão em cada base):
     # LLM local que dá nota de relevância aos candidatos; sem resposta no prazo, vale a ordem da fusão.
     reranker_model: str = "qwen2.5:7b-instruct"

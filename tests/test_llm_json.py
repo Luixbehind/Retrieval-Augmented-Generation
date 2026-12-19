@@ -1,80 +1,75 @@
-"""Interpretação de JSON vindo de respostas do LLM (specs/001-rag-higiene-codigo, FR-006)."""
+"""Leitura estrita da saída estruturada do LLM (specs/005-rag-modelo-llm, FR-005 e FR-006).
+
+Substitui os consertos heurísticos da 001: a saída já é pedida por schema JSON ao Ollama.
+"""
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
-from app.services.llm_json import extract_json_array, extract_json_object
+from app.schemas.llm_output import AnalysisOutput, GoldenOutput, golden_schema
+from app.services.llm_json import InvalidLlmOutput, parse_structured
+
+ANALISE = {
+    "overall_status": "PARTIAL",
+    "summary": "s",
+    "points_correct": [],
+    "points_outside_law": [],
+    "applicable_articles": [{"article": "Art. 7º", "description": "d"}],
+    "risks": [],
+    "recommendations": [],
+}
 
 
-def test_extract_json_object_le_json_puro() -> None:
-    assert extract_json_object('{"overall_status": "PARTIAL", "risks": []}') == {
-        "overall_status": "PARTIAL",
-        "risks": [],
-    }
+def test_le_saida_valida() -> None:
+    assert parse_structured(json.dumps(ANALISE), AnalysisOutput).applicable_articles[0].article == "Art. 7º"
 
 
-def test_extract_json_object_ignora_texto_ao_redor() -> None:
-    raw = 'Segue a análise:\n```json\n{"summary": "ok"}\n```\nFim.'
-
-    assert extract_json_object(raw) == {"summary": "ok"}
-
-
-def test_extract_json_object_corrige_barra_invertida_invalida() -> None:
-    raw = r'{"summary": "Multa de até R$\d 50 milhões"}'
-
-    assert extract_json_object(raw) == {"summary": r"Multa de até R$\d 50 milhões"}
-
-
-def test_extract_json_object_rejeita_resposta_vazia() -> None:
-    with pytest.raises(ValueError, match="LLM returned empty response"):
-        extract_json_object("   ")
+@pytest.mark.parametrize(
+    "bruto",
+    [
+        "",
+        "não consegui gerar",
+        "```json\n" + json.dumps(ANALISE) + "\n```",  # antes era recortado
+        json.dumps(ANALISE).replace('"s"', r'"R$\d"'),  # antes a barra era escapada
+        json.dumps(ANALISE)[:-5],
+    ],
+)
+def test_json_invalido_falha_sem_conserto(bruto: str) -> None:
+    with pytest.raises(InvalidLlmOutput, match="não é JSON válido"):
+        parse_structured(bruto, AnalysisOutput)
 
 
-def test_extract_json_object_rejeita_texto_sem_json() -> None:
-    with pytest.raises(ValueError, match="LLM response was not valid JSON"):
-        extract_json_object("não consegui gerar o relatório")
+def test_fora_do_schema_diz_o_campo_sem_expor_o_valor() -> None:
+    invalido = {**ANALISE, "summary": {"segredo": "CPF 123"}, "overall_status": "segredo-status"}
+    del invalido["risks"]
+
+    with pytest.raises(InvalidLlmOutput) as exc:
+        parse_structured(json.dumps(invalido), AnalysisOutput)
+
+    mensagem = str(exc.value)
+    assert "summary" in mensagem and "overall_status" in mensagem and "risks" in mensagem
+    assert "segredo" not in mensagem and "123" not in mensagem
 
 
-def test_extract_json_object_extrai_objeto_de_dentro_de_lista() -> None:
-    # Comportamento herdado (FR-006 exige o mesmo resultado de antes): o recorte entre o primeiro `{` e o
-    # último `}` encontra o objeto dentro da lista.
-    assert extract_json_object('[{"summary": "ok"}]') == {"summary": "ok"}
+def test_schema_da_analise_nao_pede_campos_calculados() -> None:
+    schema = AnalysisOutput.model_json_schema()
+
+    assert set(schema["properties"]) == set(ANALISE) == set(schema["required"])
+    assert schema["additionalProperties"] is False
+    texto = json.dumps(schema)
+    for calculado in ("report_id", "citacoes_descartadas", "fundamentos"):
+        assert calculado not in texto
 
 
-def test_extract_json_object_rejeita_lista_sem_objeto() -> None:
-    with pytest.raises(ValueError, match="LLM response was not valid JSON"):
-        extract_json_object('["a", "b"]')
+def test_schema_do_golden_pede_a_quantidade_exata() -> None:
+    perguntas = golden_schema(5)["properties"]["questions"]
+
+    assert (perguntas["minItems"], perguntas["maxItems"]) == (5, 5)
 
 
-def test_extract_json_array_le_json_puro() -> None:
-    assert extract_json_array('[{"question": "q", "reference_answer": "r"}]') == [
-        {"question": "q", "reference_answer": "r"}
-    ]
-
-
-def test_extract_json_array_ignora_texto_ao_redor() -> None:
-    raw = 'Aqui estão as perguntas:\n[{"question": "q"}]\nEspero ter ajudado.'
-
-    assert extract_json_array(raw) == [{"question": "q"}]
-
-
-def test_extract_json_array_corrige_barra_invertida_invalida() -> None:
-    raw = r'[{"question": "O que diz o Art. 7\º?"}]'
-
-    assert extract_json_array(raw) == [{"question": r"O que diz o Art. 7\º?"}]
-
-
-def test_extract_json_array_rejeita_resposta_vazia() -> None:
-    with pytest.raises(ValueError, match="LLM returned empty response"):
-        extract_json_array("")
-
-
-def test_extract_json_array_rejeita_texto_sem_json() -> None:
-    with pytest.raises(ValueError, match="LLM response was not a valid JSON array"):
-        extract_json_array("sem perguntas")
-
-
-def test_extract_json_array_rejeita_objeto() -> None:
-    with pytest.raises(ValueError, match="LLM response was not a valid JSON array"):
-        extract_json_array('{"question": "q"}')
+def test_golden_rejeita_texto_vazio() -> None:
+    with pytest.raises(InvalidLlmOutput, match="questions.0.question"):
+        parse_structured('{"questions": [{"question": "  ", "reference_answer": "r"}]}', GoldenOutput)

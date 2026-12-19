@@ -834,6 +834,79 @@
               }
             }
           },
+          "400": {
+            "description": "A pergunta e os trechos não cabem no contexto do modelo"
+          },
+          "404": {
+            "description": "Knowledge base not found"
+          },
+          "503": {
+            "description": "O modelo do chat ou de embeddings não está instalado no Ollama"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge-bases/{knowledge_base_id}/rag-chat/stream": {
+      "post": {
+        "tags": [
+          "rag-chat",
+          "rag-chat"
+        ],
+        "summary": "Consultar RAG da knowledge base em streaming (SSE)",
+        "description": "Mesma consulta de `/rag-chat`, entregue por Server-Sent Events enquanto é gerada: `trechos` (uma vez; com `rerank_enabled`, de novo quando chegam os da versão publicada; até lá `published_pending` é `true`), `texto` (a cada pedaço, com `versao` = `edited`, `published` ou `ambas`, quando os trechos são iguais e há uma só geração) e, por último, `fim` (o mesmo objeto de `/rag-chat`) ou `erro` (`mensagem`). O rascunho é gerado antes da versão publicada. Se o cliente desconecta, a geração é cancelada. Só consultas que chegam a `fim` são registradas.",
+        "operationId": "rag_chat_stream_api_v1_knowledge_bases__knowledge_base_id__rag_chat_stream_post",
+        "parameters": [
+          {
+            "name": "knowledge_base_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "X-Client-Slug",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RagChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Eventos SSE",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Knowledge base not found"
           },
@@ -2514,6 +2587,18 @@
             ],
             "title": "Terms File Name",
             "description": "Nome do arquivo de termo de compromisso enviado nesta análise."
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name",
+            "description": "Modelo usado na análise. Vazio em relatórios anteriores à feature 005."
           }
         },
         "additionalProperties": false,

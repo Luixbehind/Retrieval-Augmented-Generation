@@ -1,58 +1,31 @@
-"""Interpretação de JSON vindo de respostas em texto livre do LLM.
+"""Leitura estrita da saída estruturada do LLM (specs/005-rag-modelo-llm, FR-006).
 
-O LLM às vezes envolve o JSON em texto ou markdown e às vezes emite barras invertidas soltas (caminhos,
-"R$\\d", LaTeX-like) que não formam uma sequência de escape JSON válida (\\", \\\\, \\/, \\b, \\f, \\n,
-\\r, \\t, \\uXXXX) e quebram `json.loads` com "Invalid \\escape". Por isso tentamos o texto como veio,
-depois com as barras soltas escapadas, e por fim recortando entre o primeiro e o último delimitador.
+A saída é pedida ao Ollama por schema JSON. O que não for JSON válido ou não seguir o schema falha: nada é
+recortado nem consertado. A mensagem cita só campo e tipo do erro, nunca o conteúdo.
 """
 
 from __future__ import annotations
 
-import json
-import re
+from typing import TypeVar
 
-_INVALID_JSON_ESCAPE = re.compile(r'\\(?!["\\/bfnrtu])')
+from pydantic import BaseModel, ValidationError
 
-
-def _sanitize_json_escapes(text: str) -> str:
-    return _INVALID_JSON_ESCAPE.sub(r"\\\\", text)
+ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
-def _parse_as(candidate: str, expected_type: type) -> object | None:
-    for text_to_try in (candidate, _sanitize_json_escapes(candidate)):
-        try:
-            parsed = json.loads(text_to_try)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(parsed, expected_type):
-            return parsed
-    return None
+class InvalidLlmOutput(ValueError):
+    """A resposta do modelo não é JSON válido ou não segue o schema pedido."""
 
 
-def _extract(raw: str, expected_type: type, opening: str, closing: str, error_message: str) -> object:
-    cleaned = raw.strip()
-    if not cleaned:
-        raise ValueError("LLM returned empty response")
-
-    parsed = _parse_as(cleaned, expected_type)
-    if parsed is not None:
-        return parsed
-
-    start = cleaned.find(opening)
-    end = cleaned.rfind(closing)
-    if start != -1 and end != -1 and end > start:
-        parsed = _parse_as(cleaned[start : end + 1], expected_type)
-        if parsed is not None:
-            return parsed
-
-    raise ValueError(error_message)
-
-
-def extract_json_object(raw: str) -> dict:
-    """Extrai um objeto JSON da resposta do LLM; levanta `ValueError` se não houver um válido."""
-    return _extract(raw, dict, "{", "}", "LLM response was not valid JSON")
-
-
-def extract_json_array(raw: str) -> list:
-    """Extrai um array JSON da resposta do LLM; levanta `ValueError` se não houver um válido."""
-    return _extract(raw, list, "[", "]", "LLM response was not a valid JSON array")
+def parse_structured(raw: str, schema: type[ModelT]) -> ModelT:
+    try:
+        return schema.model_validate_json(raw)
+    except ValidationError as exc:
+        errors = exc.errors(include_input=False, include_context=False, include_url=False)
+    # Fora do `except`: o ValidationError original carrega a resposta do modelo e não deve ir no traceback.
+    if any(error["type"] == "json_invalid" for error in errors):
+        raise InvalidLlmOutput("a resposta do modelo não é JSON válido; refaça a operação")
+    fields = ", ".join(
+        f"{'.'.join(str(part) for part in error['loc']) or 'raiz'} ({error['type']})" for error in errors
+    )
+    raise InvalidLlmOutput(f"a resposta do modelo não segue o formato esperado: {fields}")

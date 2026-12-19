@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import json
 import importlib
+import json
 import re
 import zipfile
 from collections.abc import Iterator
@@ -198,13 +198,12 @@ def extract_docx_text(file_bytes: bytes) -> str:
 
 
 def request_embedding(text: str) -> list[float]:
-    response = call_ollama_json(
-        "/api/embeddings",
-        {
-            "model": settings.embedding_model,
-            "prompt": text,
-        },
-    )
+    try:
+        response = call_ollama_json(
+            "/api/embeddings", {"model": settings.embedding_model, "prompt": text}, strict_context=True
+        )
+    except ContextLimitExceeded as exc:
+        raise ContextLimitExceeded(None, None, "texto longo demais para o modelo de embeddings") from exc
     embedding = response.get("embedding")
     if not isinstance(embedding, list) or not embedding:
         raise RuntimeError("LLM returned an empty embedding")
@@ -250,19 +249,41 @@ class ContextLimitExceeded(RuntimeError):
         self.context_tokens = context_tokens
 
 
+class OllamaModelError(RuntimeError):
+    """O modelo configurado não está instalado ou não tem o modo pedido. A mensagem pode ir ao usuário."""
+
+
+def model_error(status: int, body: str, model: object) -> OllamaModelError | None:
+    if status == 404 and "not found" in body:
+        return OllamaModelError(f"o modelo '{model}' não está instalado no Ollama (rode `ollama pull {model}`)")
+    if "does not support thinking" in body:
+        return OllamaModelError(f"o modelo '{model}' não tem modo de raciocínio; desligue ANALYSIS_THINK")
+    return None
+
+
 _CONTEXT_EXCEEDED = re.compile(r"request \((\d+) tokens\) exceeds the available context size \((\d+) tokens\)")
 
 
+def context_error(status: int, body: str, *, strict_context: bool = True) -> ContextLimitExceeded | None:
+    if exceeded := _CONTEXT_EXCEEDED.search(body):
+        return ContextLimitExceeded(int(exceeded.group(1)), int(exceeded.group(2)))
+    # /api/generate recusa com 400; /api/embeddings, com 500.
+    if strict_context and (status == 400 and "context" in body.lower() or "exceeds the context" in body):
+        # Outra versão/redação do Ollama: ainda é recusa por contexto, só sem contagem legível.
+        return ContextLimitExceeded(None, None, body)
+    return None
+
+
 def call_ollama_json(path: str, payload: dict[str, object], *, strict_context: bool = False) -> dict[str, object]:
-    """POST ao Ollama. Em `/api/generate`, `num_ctx` vai sempre; com `strict_context`, também
+    """POST ao Ollama. Em `/api/generate`, `num_ctx` vai sempre (o da tarefa ou `LLM_NUM_CTX`); com `strict_context`, também
     `truncate: false` — o Ollama recusa (ContextLimitExceeded) o prompt que não cabe, em vez de cortá-lo.
-    Só a análise de conformidade usa `strict_context` (FR-004); chat e golden mantêm o comportamento anterior."""
+    A análise (feature 003) e o chat (feature 005) usam `strict_context`; o golden mantém o comportamento anterior."""
     url = f"{settings.ollama_base_url.rstrip('/')}" + path
     if path == "/api/generate":
         # Contexto explícito em toda geração: sem ele o Ollama usa o padrão e trunca em silêncio
-        # (feature 003). O mesmo valor em todas as chamadas evita recarregar o modelo.
+        # (feature 003).
         options = dict(payload.get("options") or {})
-        options["num_ctx"] = settings.llm_num_ctx
+        options.setdefault("num_ctx", settings.llm_num_ctx)
         payload = {**payload, "options": options}
         if strict_context:
             payload["truncate"] = False
@@ -280,11 +301,10 @@ def call_ollama_json(path: str, payload: dict[str, object], *, strict_context: b
             return json.loads(raw_body)
     except urllib_error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace") if exc.fp is not None else ""
-        if exceeded := _CONTEXT_EXCEEDED.search(body):
-            raise ContextLimitExceeded(int(exceeded.group(1)), int(exceeded.group(2))) from exc
-        if strict_context and exc.code == 400 and "context" in body.lower():
-            # Outra versão/redação do Ollama: ainda é recusa por contexto, só sem contagem legível.
-            raise ContextLimitExceeded(None, None, body) from exc
+        if unavailable := model_error(exc.code, body, payload.get("model")):
+            raise unavailable from exc
+        if exceeded := context_error(exc.code, body, strict_context=strict_context):
+            raise exceeded from exc
         raise RuntimeError(f"Failed to call Ollama at {path}: {exc} {body[:200]}".strip()) from exc
     except urllib_error.URLError as exc:  # noqa: BLE001 - propagate the precise failure to the caller
         raise RuntimeError(f"Failed to call Ollama at {path}: {exc}") from exc

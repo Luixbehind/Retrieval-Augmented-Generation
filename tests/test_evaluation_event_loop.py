@@ -15,6 +15,7 @@ from uuid import uuid4
 import pytest
 
 from app.services import evaluation_service
+from app.services.document_processing import ContextLimitExceeded
 
 
 def _asyncio_run_do_nest_asyncio(main, *, debug=False):  # noqa: ANN001, ARG001 - mesma assinatura do patch
@@ -67,3 +68,34 @@ def test_retrieve_and_answer_funciona_em_thread_sem_event_loop(monkeypatch: pyte
         answer, contexts, _latency = resultado
         assert answer == "resposta"
         assert contexts == ["Art. 46 - segurança."]
+
+
+def test_pergunta_que_nao_cabe_falha_dizendo_qual(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tirar a pergunta da média em silêncio mudaria o resultado; a avaliação falha e aponta a pergunta."""
+    erros: list[str] = []
+
+    def responder(db, *, knowledge_base_id, question):  # noqa: ANN001, ANN202, ARG001
+        if question == "longa":
+            raise ContextLimitExceeded(9000, 8192)
+        return "resposta", [], 1
+
+    class _Db(_FakeDb):
+        def close(self) -> None: ...
+
+    perguntas = [{"id": i, "question": q, "reference_answer": "r"} for i, q in enumerate(("curta", "longa"))]
+    monkeypatch.setattr(
+        evaluation_service, "create_engine", lambda *a, **k: type("E", (), {"dispose": lambda s: None})()
+    )
+    monkeypatch.setattr(evaluation_service, "sessionmaker", lambda **k: _Db)
+    monkeypatch.setattr(evaluation_service, "mark_evaluation_run_running", lambda *a, **k: None)
+    monkeypatch.setattr(evaluation_service, "list_golden_questions", lambda *a, **k: perguntas)
+    monkeypatch.setattr(evaluation_service, "_retrieve_and_answer", responder)
+    monkeypatch.setattr(
+        evaluation_service,
+        "mark_evaluation_run_failed",
+        lambda db, evaluation_run_id, error_message: erros.append(error_message),
+    )
+
+    evaluation_service.run_evaluation("postgresql://fake", evaluation_run_id=uuid4(), knowledge_base_id=uuid4())
+
+    assert len(erros) == 1 and "pergunta 2 de 2" in erros[0] and "9000 de 8192" in erros[0]
